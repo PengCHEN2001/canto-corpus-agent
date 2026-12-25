@@ -1,5 +1,22 @@
 # Cantonese corpus exports
 
+## Setup
+
+From the repository root in a fresh checkout:
+
+```sh
+uv venv --python 3.14
+uv pip install -r seed_fabrication/requirements.txt
+```
+
+The requirements do not pin PyTorch to a particular device or package index.
+If you need a specific CUDA or ROCm build, install the PyTorch build for your
+hardware in the same environment first. Sentence embedding currently uses
+`device="cuda"` and needs a compatible GPU build; the unit tests do not run the
+embedding model.
+
+## Export the corpora
+
 Run from the project directory:
 
 ```sh
