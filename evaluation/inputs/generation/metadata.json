@@ -1,0 +1,48 @@
+{
+  "requested_size": 30,
+  "actual_size": 30,
+  "remaining_deficit": 0,
+  "random_seed": 42,
+  "topic_min_score": 0.55,
+  "sentence_min_score": 0.4,
+  "source_counts": {
+    "life_scenarios": 30,
+    "hkcancor": 0
+  },
+  "topics": [
+    {
+      "keyword": "购物",
+      "quota": 10,
+      "matched_topic_id": 7,
+      "matched_topic_name": "购物场景",
+      "topic_match_score": null,
+      "life_scenarios_count": 10,
+      "hkcancor_count": 0,
+      "actual_size": 10,
+      "remaining_deficit": 0
+    },
+    {
+      "keyword": "出行",
+      "quota": 10,
+      "matched_topic_id": 4,
+      "matched_topic_name": "出行场景",
+      "topic_match_score": null,
+      "life_scenarios_count": 10,
+      "hkcancor_count": 0,
+      "actual_size": 10,
+      "remaining_deficit": 0
+    },
+    {
+      "keyword": "就餐",
+      "quota": 10,
+      "matched_topic_id": 6,
+      "matched_topic_name": "就餐场景",
+      "topic_match_score": null,
+      "life_scenarios_count": 10,
+      "hkcancor_count": 0,
+      "actual_size": 10,
+      "remaining_deficit": 0
+    }
+  ],
+  "topic_selection": "Explicit existing topic IDs; embedding matching not run."
+}

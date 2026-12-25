@@ -1,0 +1,48 @@
+{
+  "selection": "stratified random sample from complete rows",
+  "seed": 42,
+  "per_topic": {
+    "购物": 4,
+    "出行": 3,
+    "就餐": 3
+  },
+  "systems": {
+    "gpt": {
+      "source": "runs/evaluation/generation/gpt_codex/generated.csv",
+      "complete_rows": 150,
+      "excluded_ids": [],
+      "selected_ids": [
+        "shopping_41",
+        "shopping_08",
+        "shopping_02",
+        "shopping_48",
+        "travel_03",
+        "travel_19",
+        "travel_45",
+        "dining_27",
+        "dining_34",
+        "dining_35"
+      ]
+    },
+    "qwen": {
+      "source": "runs/evaluation/generation/qwen3_8b_4bit/generated.csv",
+      "complete_rows": 148,
+      "excluded_ids": [
+        "shopping_03",
+        "travel_03"
+      ],
+      "selected_ids": [
+        "shopping_42",
+        "shopping_09",
+        "shopping_02",
+        "shopping_49",
+        "travel_04",
+        "travel_20",
+        "travel_46",
+        "dining_27",
+        "dining_34",
+        "dining_35"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "model": "mlx-community/Qwen3-8B-4bit",
+  "model_revision": "545dc4251c05440727734bcd94334791f6ab0192",
+  "temperature": 0,
+  "thinking": false,
+  "batch_sizes": [
+    5,
+    2
+  ],
+  "completed": 200,
+  "successful_batches": 66,
+  "successful_request_seconds": 383.13035621354356,
+  "note": "First full run stopped on invalid JSON after 115 sentences; remaining 85 translated separately. Failed request time excluded."
+}

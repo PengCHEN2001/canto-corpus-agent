@@ -1,0 +1,44 @@
+{
+  "corpus": "runs/evaluation/generation/gpt_codex/generated.csv",
+  "judge_model": "mlx-community/Qwen3-8B-4bit",
+  "rubric_sha256": "c0ce57a51690e316002cdcbe37509411c60363d57cebc6ebc99334a8de030ee6",
+  "total_rows": 150,
+  "scored_rows": 150,
+  "invalid_rows": 0,
+  "invalid_ids": [],
+  "mean_scores_valid_only": {
+    "cantonese_authenticity": 4.993,
+    "topic_relevance": 4.967,
+    "semantic_adequacy": 4.993,
+    "chinese_fluency": 4.993
+  },
+  "per_topic": {
+    "出行": {
+      "scored_rows": 50,
+      "mean_scores_valid_only": {
+        "cantonese_authenticity": 4.98,
+        "topic_relevance": 4.9,
+        "semantic_adequacy": 5,
+        "chinese_fluency": 5
+      }
+    },
+    "就餐": {
+      "scored_rows": 50,
+      "mean_scores_valid_only": {
+        "cantonese_authenticity": 5,
+        "topic_relevance": 5,
+        "semantic_adequacy": 4.98,
+        "chinese_fluency": 4.98
+      }
+    },
+    "购物": {
+      "scored_rows": 50,
+      "mean_scores_valid_only": {
+        "cantonese_authenticity": 5,
+        "topic_relevance": 5,
+        "semantic_adequacy": 5,
+        "chinese_fluency": 5
+      }
+    }
+  }
+}

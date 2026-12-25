@@ -1,0 +1,47 @@
+{
+  "corpus": "runs/evaluation/generation/qwen3_8b_4bit/generated.csv",
+  "judge_model": "mlx-community/Qwen3-8B-4bit",
+  "rubric_sha256": "c0ce57a51690e316002cdcbe37509411c60363d57cebc6ebc99334a8de030ee6",
+  "total_rows": 150,
+  "scored_rows": 148,
+  "invalid_rows": 2,
+  "invalid_ids": [
+    "shopping_03",
+    "travel_03"
+  ],
+  "mean_scores_valid_only": {
+    "cantonese_authenticity": 5,
+    "topic_relevance": 4.926,
+    "semantic_adequacy": 5,
+    "chinese_fluency": 5
+  },
+  "per_topic": {
+    "出行": {
+      "scored_rows": 49,
+      "mean_scores_valid_only": {
+        "cantonese_authenticity": 5,
+        "topic_relevance": 4.776,
+        "semantic_adequacy": 5,
+        "chinese_fluency": 5
+      }
+    },
+    "就餐": {
+      "scored_rows": 50,
+      "mean_scores_valid_only": {
+        "cantonese_authenticity": 5,
+        "topic_relevance": 5,
+        "semantic_adequacy": 5,
+        "chinese_fluency": 5
+      }
+    },
+    "购物": {
+      "scored_rows": 49,
+      "mean_scores_valid_only": {
+        "cantonese_authenticity": 5,
+        "topic_relevance": 5,
+        "semantic_adequacy": 5,
+        "chinese_fluency": 5
+      }
+    }
+  }
+}
