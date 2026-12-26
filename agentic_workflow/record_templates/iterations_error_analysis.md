@@ -1,4 +1,4 @@
-# Iteration and error analysis
+# Iterations and error analysis
 
 | Trace ID | Stage | Error code | First-pass result | Revision | Final result | Resolved? |
 |---|---|---|---|---|---|---|

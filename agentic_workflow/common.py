@@ -27,6 +27,21 @@ def append_jsonl(path, record):
         stream.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def read_records(path):
+    return [
+        json.loads(line)
+        for line in Path(path).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def get_record(records, record_type):
+    return next(
+        record for record in reversed(records)
+        if record["record_type"] == record_type
+    )
+
+
 def index_by_id(items, expected_ids, context="model response"):
     expected = list(expected_ids)
     result = {}

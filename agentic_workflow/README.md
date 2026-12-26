@@ -70,23 +70,34 @@ Evaluation performs:
 
 ```text
 <run_id>/
-├── config.json
-├── manifest.json
-├── corpus_a.csv / corpus_b.csv / corpus_c.csv   # accepted pairs only
-├── prompts/                       # exact prompts used
-├── architectures/v1.md
-├── analysis/                      # experiment, weakness, comparison, and error templates
-├── raw/corpus_a.csv / corpus_b.csv / corpus_c.csv   # all generated/translated rows
-├── traces/run.jsonl               # stage inputs, outputs, usage, latency
-└── evaluations/
-    ├── a_samples.csv / b_samples.csv / c_samples.csv
-    ├── a_judge_scores.jsonl / ...
-    ├── a_python_metrics.json / ...
-    ├── a_topic_predictions.jsonl / ...
-    └── summary.json
+├── corpus_a.csv / corpus_b.csv / corpus_c.csv      # accepted pairs only
+├── raw_corpus_a.csv / raw_corpus_b.csv / raw_corpus_c.csv
+└── records.jsonl
 ```
 
-No merged corpus file is created. `summary.json` only contains aggregate evaluation results.
+`records.jsonl` is the single append-only record file. Each line is one JSON object with a `record_type`:
+
+| Record type | Content |
+|---|---|
+| `config` | resolved run configuration |
+| `prompt` | exact prompt or rubric text |
+| `architecture` | workflow architecture description |
+| `experiment` | prompt, loop, budget, and architecture iterations |
+| `trace` | stage input/output, model, usage, latency, attempt |
+| `baseline_weakness` | baseline failure analysis |
+| `comparison` | agent-vs-baseline comparison and aggregate metrics |
+| `iteration_error` | iteration and error analysis |
+| `judge_sample` | fixed blind sample rows |
+| `judge_score` | raw Judge scores and feedback |
+| `judge_summary` | per-corpus Judge summary |
+| `python_metrics` | full-corpus Python metrics |
+| `topic_predictions` | full-corpus topic classifications |
+| `topic_summary` | topic coverage and distribution summary |
+| `artefact_index` | source/corpus paths, hashes, row counts, and labels |
+
+No merged corpus file is created. The `comparison` record contains aggregate evaluation results.
+
+The first `experiment`, `baseline_weakness`, `comparison`, and `iteration_error` records are pending templates. When an analysis is completed, append a new record with the same `record_type` and `status="completed"`; record readers return the latest matching record.
 
 ## Minimal loop settings
 

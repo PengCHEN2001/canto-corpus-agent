@@ -9,9 +9,9 @@ from evaluation.eval_code.corpus import evaluate as evaluate_corpus
 from evaluation.eval_code.judge import parse_response
 from evaluation.eval_code.judge_report import mean_scores
 
-from .common import append_jsonl, index_by_id, is_near_duplicate, render_prompt
+from .common import append_jsonl, get_record, index_by_id, is_near_duplicate, render_prompt
 from .llm import ChatClient, as_list, parse_json
-from .schemas import SAMPLE_FIELDS, read_pairs, write_csv, write_json
+from .schemas import read_pairs
 
 
 def stratified_sample(rows, size, seed):
@@ -61,13 +61,16 @@ def python_metrics(raw_path, seeds_path, near_threshold):
     return result
 
 
-def judge_sample(sample_rows, corpus_id, output_dir, client, rubric, seed, batch_size):
+def judge_sample(sample_rows, corpus_id, records_path, client, rubric, seed, batch_size):
     sample_rows = [
         {"sample_id": f"S{index + 1:03d}", **row}
         for index, row in enumerate(sample_rows)
     ]
-    sample_path = output_dir / f"{corpus_id}_samples.csv"
-    write_csv(sample_path, sample_rows, SAMPLE_FIELDS)
+    append_jsonl(records_path, {
+        "record_type": "judge_sample",
+        "corpus_id": corpus_id,
+        "rows": sample_rows,
+    })
 
     items = [
         {"pair_id": row["sample_id"], "topic": row["topic"], "yue": row["yue"], "cmn": row["cmn"]}
@@ -76,7 +79,6 @@ def judge_sample(sample_rows, corpus_id, output_dir, client, rubric, seed, batch
     ]
     Random(seed).shuffle(items)
     scores = []
-    scores_path = output_dir / f"{corpus_id}_judge_scores.jsonl"
     for start in range(0, len(items), batch_size):
         batch = items[start:start + batch_size]
         prompt = render_prompt(
@@ -97,7 +99,7 @@ def judge_sample(sample_rows, corpus_id, output_dir, client, rubric, seed, batch
                 "shuffle_seed": seed,
             })
             scores.append(score)
-            append_jsonl(scores_path, score)
+            append_jsonl(records_path, {"record_type": "judge_score", **score})
 
     by_topic = {}
     for topic in sorted({row["topic"] for row in sample_rows}):
@@ -114,14 +116,13 @@ def judge_sample(sample_rows, corpus_id, output_dir, client, rubric, seed, batch
         "mean_scores": mean_scores(scores),
         "per_topic": by_topic,
     }
-    write_json(output_dir / f"{corpus_id}_judge_summary.json", summary)
+    append_jsonl(records_path, {"record_type": "judge_summary", **summary})
     return summary
 
 
-def classify_topics(rows, topics, output_dir, corpus_id, client, batch_size=20):
+def classify_topics(rows, topics, records_path, corpus_id, client, batch_size=20):
     valid = [row for row in rows if row["yue"].strip() and row["cmn"].strip()]
     predictions = []
-    predictions_path = output_dir / f"{corpus_id}_topic_predictions.jsonl"
     allowed_topics = set(topics)
     for start in range(0, len(valid), batch_size):
         batch = valid[start:start + batch_size]
@@ -150,7 +151,11 @@ def classify_topics(rows, topics, output_dir, corpus_id, client, batch_size=20):
                 "model": response.model,
             }
             predictions.append(prediction)
-            append_jsonl(predictions_path, prediction)
+    append_jsonl(records_path, {
+        "record_type": "topic_predictions",
+        "corpus_id": corpus_id,
+        "predictions": predictions,
+    })
     return predictions
 
 
@@ -173,36 +178,47 @@ def topic_summary(rows, predictions, topics):
     }
 
 
-def evaluate_run(run_dir, config):
+def evaluate_run(run_dir, config, records):
     run_dir = Path(run_dir)
-    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-    output_dir = run_dir / "evaluations"
+    records_path = run_dir / "records.jsonl"
+    artefact_index = get_record(records, "artefact_index")
     judge_config = config.evaluation["judge"]
     client = ChatClient.from_mapping(judge_config)
-    rubric = (run_dir / "prompts" / "rubric.md").read_text(encoding="utf-8")
+    rubric = next(
+        record["content"] for record in records
+        if record["record_type"] == "prompt" and record["name"] == "rubric.md"
+    )
     sample_size = config.evaluation.get("sample_size", 100)
     seed = config.evaluation.get("seed", 42)
     batch_size = config.evaluation.get("batch_size", 5)
     summary = {"run_id": run_dir.name, "source_type": config.source_type, "corpora": {}}
 
-    for corpus in manifest["corpora"]:
+    for corpus in artefact_index["corpora"]:
         corpus_id = corpus["corpus_id"]
         rows = read_pairs(run_dir / corpus["raw_path"])
         sample = stratified_sample(rows, sample_size, seed)
         judge = judge_sample(
-            sample, corpus_id, output_dir, client, rubric, seed, batch_size,
+            sample, corpus_id, records_path, client, rubric, seed, batch_size,
         )
         seeds_path = config.seed_corpus if config.source_type == "synthetic" else None
         metrics = python_metrics(
             run_dir / corpus["raw_path"], seeds_path, config.near_duplicate_threshold,
         )
-        write_json(output_dir / f"{corpus_id}_python_metrics.json", metrics)
+        append_jsonl(records_path, {
+            "record_type": "python_metrics",
+            "corpus_id": corpus_id,
+            "metrics": metrics,
+        })
         predictions = classify_topics(
-            rows, config.topics, output_dir, corpus_id, client,
+            rows, config.topics, records_path, corpus_id, client,
             batch_size=config.evaluation.get("classifier_batch_size", 20),
         )
         topics = topic_summary(rows, predictions, config.topics)
-        write_json(output_dir / f"{corpus_id}_topic_summary.json", topics)
+        append_jsonl(records_path, {
+            "record_type": "topic_summary",
+            "corpus_id": corpus_id,
+            "summary": topics,
+        })
         summary["corpora"][corpus_id] = {
             "label": corpus.get("label"),
             "raw_rows": corpus["raw_rows"],
@@ -211,5 +227,9 @@ def evaluate_run(run_dir, config):
             "python": metrics,
             "topics": topics,
         }
-    write_json(output_dir / "summary.json", summary)
+    append_jsonl(records_path, {
+        "record_type": "comparison",
+        "status": "completed",
+        "summary": summary,
+    })
     return summary

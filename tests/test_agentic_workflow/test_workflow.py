@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from agentic_workflow.config import ExperimentConfig
-from agentic_workflow.common import load_grouped_csv
+from agentic_workflow.common import load_grouped_csv, read_records
 from agentic_workflow.llm import LLMResponse
 from agentic_workflow.schemas import TraceWriter, read_pairs
 from agentic_workflow.workflow import run_agent, run_direct, write_outputs
@@ -37,7 +37,7 @@ class WorkflowTest(unittest.TestCase):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.run_dir = Path(temporary.name)
-        self.trace = TraceWriter(self.run_dir / "traces" / "run.jsonl")
+        self.trace = TraceWriter(self.run_dir / "records.jsonl")
         self.seeds = {"购物": [{"id": "0", "yue": "呢个几多钱？"}]}
         self.config = ExperimentConfig(
             seed_corpus=Path("unused.csv"),
@@ -93,7 +93,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual([row["status"] for row in rows], ["accepted", "accepted"])
         self.assertEqual(rows[1]["yue"], "呢个几多钱啊？")
         self.assertEqual(len(client.calls), 5)
-        stages = [json.loads(line)["stage"] for line in (self.run_dir / "traces" / "run.jsonl").read_text().splitlines()]
+        stages = [record["stage"] for record in read_records(self.run_dir / "records.jsonl")
+                  if record["record_type"] == "trace"]
         self.assertEqual(stages, [
             "cantonese_generation", "translation", "validation", "revision", "validation",
         ])
@@ -148,7 +149,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(rows[0]["cmn"], "你已经吃饭了吗？")
         self.assertEqual(rows[0]["source_id"], "r1")
         self.assertEqual(rows[0]["status"], "accepted")
-        stages = [json.loads(line)["stage"] for line in (self.run_dir / "traces" / "run.jsonl").read_text().splitlines()]
+        stages = [record["stage"] for record in read_records(self.run_dir / "records.jsonl")
+                  if record["record_type"] == "trace"]
         self.assertEqual(stages, [
             "real_source_load", "translation", "validation", "revision", "validation",
         ])

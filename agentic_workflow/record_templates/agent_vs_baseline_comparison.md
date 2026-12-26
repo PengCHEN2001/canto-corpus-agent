@@ -1,6 +1,6 @@
 # Agent vs. baseline comparison
 
-Use `evaluations/summary.json` as the numeric source. Report both quality gains and extra token/time cost.
+Use the `comparison` record as the numeric source. Report both quality gains and extra token/time cost.
 
 | Dimension | Corpus A | Corpus B | Corpus C | Interpretation |
 |---|---:|---:|---:|---|

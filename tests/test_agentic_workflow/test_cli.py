@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from agentic_workflow.common import get_record, read_records
 from agentic_workflow.cli import evaluate_command, run_command
 from agentic_workflow.llm import LLMResponse
 
@@ -83,9 +84,28 @@ class CLITest(unittest.TestCase):
             self.assertTrue((run_dir / "corpus_b.csv").is_file())
             self.assertTrue((run_dir / "corpus_c.csv").is_file())
             self.assertFalse((run_dir / "corpus_all.csv").exists())
-            self.assertTrue((run_dir / "evaluations" / "summary.json").is_file())
-            manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["corpora"][0]["raw_path"], "raw/corpus_a.csv")
+            self.assertEqual(
+                {path.name for path in run_dir.iterdir()},
+                {
+                    "corpus_a.csv", "corpus_b.csv", "corpus_c.csv",
+                    "raw_corpus_a.csv", "raw_corpus_b.csv", "raw_corpus_c.csv",
+                    "records.jsonl",
+                },
+            )
+            records = read_records(run_dir / "records.jsonl")
+            self.assertEqual(
+                {record["record_type"] for record in records},
+                {
+                    "config", "prompt", "architecture", "experiment",
+                    "baseline_weakness", "comparison", "iteration_error", "trace",
+                    "judge_sample", "judge_score", "judge_summary",
+                    "python_metrics", "topic_predictions", "topic_summary",
+                    "artefact_index",
+                },
+            )
+            artefact_index = get_record(records, "artefact_index")
+            self.assertEqual(artefact_index["corpora"][0]["raw_path"], "raw_corpus_a.csv")
+            self.assertEqual(get_record(records, "comparison")["status"], "completed")
 
     def test_real_source_config_runs_without_seed_generation(self):
         with TemporaryDirectory() as temporary:
@@ -114,9 +134,10 @@ class CLITest(unittest.TestCase):
                 summary = evaluate_command(SimpleNamespace(run_dir=str(run_dir)))
             self.assertEqual(summary["source_type"], "real")
             self.assertEqual(set(summary["corpora"]), {"a", "c"})
-            manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["real_corpus"], str(real_corpus))
-            self.assertIsNone(manifest["seed_corpus"])
+            records = read_records(run_dir / "records.jsonl")
+            artefact_index = get_record(records, "artefact_index")
+            self.assertEqual(artefact_index["real_corpus"], str(real_corpus))
+            self.assertIsNone(artefact_index["seed_corpus"])
 
 
 if __name__ == "__main__":

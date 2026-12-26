@@ -1,12 +1,11 @@
 import argparse
-import json
 from pathlib import Path
 
-from .common import load_grouped_csv
-from .config import ExperimentConfig, create_run_dir, write_manifest
+from .common import get_record, load_grouped_csv, read_records
+from .config import ExperimentConfig, create_run_dir, initialize_records, write_artefact_index
 from .evaluation import evaluate_run
 from .llm import ChatClient
-from .schemas import TraceWriter, write_json
+from .schemas import TraceWriter
 from .workflow import run_agent, run_direct, write_outputs
 
 
@@ -16,8 +15,8 @@ def run_command(args):
     topic_column = "topic" if config.source_type == "real" else "target_topic"
     source_groups = load_grouped_csv(source_path, topic_column)
     run_dir = create_run_dir(args.output_dir)
-    write_json(run_dir / "config.json", config.to_dict())
-    trace = TraceWriter(run_dir / "traces" / "run.jsonl")
+    initialize_records(config, run_dir)
+    trace = TraceWriter(run_dir / "records.jsonl")
     corpora = []
     for corpus_id, system_config in config.systems.items():
         if args.only and corpus_id != args.only:
@@ -37,17 +36,16 @@ def run_command(args):
         result["label"] = system_config.get("label", system_config["system"])
         corpora.append(result)
         print(f"{corpus_id}: {result['raw_rows']} raw rows, {result['final_rows']} final rows")
-    write_manifest(config, run_dir, corpora)
+    write_artefact_index(config, run_dir, corpora)
     print(run_dir)
 
 
 def evaluate_command(args):
     run_dir = Path(args.run_dir)
-    config = ExperimentConfig.from_dict(
-        json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
-    )
-    summary = evaluate_run(run_dir, config)
-    print(run_dir / "evaluations" / "summary.json")
+    records = read_records(run_dir / "records.jsonl")
+    config = ExperimentConfig.from_dict(get_record(records, "config")["config"])
+    summary = evaluate_run(run_dir, config, records)
+    print(run_dir / "records.jsonl")
     return summary
 
 

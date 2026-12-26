@@ -336,7 +336,7 @@ def run_agent(config, corpus_id, system_config, run_dir, trace, source_groups, c
 
 
 def write_outputs(run_dir, corpus_id, rows):
-    raw_path = run_dir / "raw" / f"corpus_{corpus_id}.csv"
+    raw_path = run_dir / f"raw_corpus_{corpus_id}.csv"
     final_path = run_dir / f"corpus_{corpus_id}.csv"
     accepted = [row for row in rows if row["status"] == "accepted"]
     write_csv(raw_path, rows)

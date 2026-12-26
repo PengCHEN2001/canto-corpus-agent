@@ -4,16 +4,21 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 from typing import Optional
 
-from .schemas import write_json
+from .common import append_jsonl
 
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIR = Path(__file__).resolve().parent
 RUNS_DIR = ROOT / "runs" / "evaluation" / "generation" / "agentic_workflow"
+RECORD_TEMPLATE_TYPES = {
+    "prompt_loop_architecture_experiments.md": "experiment",
+    "baseline_weakness_analysis.md": "baseline_weakness",
+    "agent_vs_baseline_comparison.md": "comparison",
+    "iterations_error_analysis.md": "iteration_error",
+}
 
 
 def _topics(path, column):
@@ -23,6 +28,10 @@ def _topics(path, column):
 
 def _sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _text_sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 @dataclass
@@ -100,26 +109,62 @@ def create_run_dir(output_dir=None):
         output_dir = RUNS_DIR / stamp
     run_dir = Path(output_dir)
     run_dir.mkdir(parents=True, exist_ok=False)
-    for name in ("prompts", "architectures", "analysis", "raw", "traces", "evaluations"):
-        (run_dir / name).mkdir()
-    for source in (PACKAGE_DIR / "prompts").glob("*.md"):
-        shutil.copy2(source, run_dir / "prompts" / source.name)
-    shutil.copy2(ROOT / "evaluation" / "rubrics.md", run_dir / "prompts" / "rubric.md")
-    for source in (PACKAGE_DIR / "architectures").glob("*.md"):
-        shutil.copy2(source, run_dir / "architectures" / source.name)
-    for source in (PACKAGE_DIR / "analysis_templates").glob("*.md"):
-        shutil.copy2(source, run_dir / "analysis" / source.name)
     return run_dir
 
 
-def write_manifest(config, run_dir, corpora):
+def initialize_records(config, run_dir):
+    records_path = run_dir / "records.jsonl"
+    append_jsonl(records_path, {"record_type": "config", "config": config.to_dict()})
+    for source in (PACKAGE_DIR / "prompts").glob("*.md"):
+        append_jsonl(records_path, {
+            "record_type": "prompt",
+            "name": source.name,
+            "content": source.read_text(encoding="utf-8"),
+        })
+    rubric = (ROOT / "evaluation" / "rubrics.md").read_text(encoding="utf-8")
+    append_jsonl(records_path, {
+        "record_type": "prompt",
+        "name": "rubric.md",
+        "content": rubric,
+    })
+    for source in (PACKAGE_DIR / "architectures").glob("*.md"):
+        append_jsonl(records_path, {
+            "record_type": "architecture",
+            "name": source.name,
+            "content": source.read_text(encoding="utf-8"),
+        })
+    for source in (PACKAGE_DIR / "record_templates").glob("*.md"):
+        append_jsonl(records_path, {
+            "record_type": RECORD_TEMPLATE_TYPES[source.name],
+            "name": source.name,
+            "status": "pending",
+            "content": source.read_text(encoding="utf-8"),
+        })
+
+
+def write_artefact_index(config, run_dir, corpora):
     try:
         commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, stderr=subprocess.DEVNULL, text=True,
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         commit = None
-    write_json(run_dir / "manifest.json", {
+    prompt_hashes = {
+        path.name: _text_sha256(path.read_text(encoding="utf-8"))
+        for path in sorted((PACKAGE_DIR / "prompts").glob("*.md"))
+    }
+    prompt_hashes["rubric.md"] = _text_sha256(
+        (ROOT / "evaluation" / "rubrics.md").read_text(encoding="utf-8")
+    )
+    architecture_hashes = {
+        path.name: _text_sha256(path.read_text(encoding="utf-8"))
+        for path in sorted((PACKAGE_DIR / "architectures").glob("*.md"))
+    }
+    for corpus in corpora:
+        corpus["raw_sha256"] = _sha256(run_dir / corpus["raw_path"])
+        corpus["corpus_sha256"] = _sha256(run_dir / corpus["corpus_path"])
+    append_jsonl(run_dir / "records.jsonl", {
+        "record_type": "artefact_index",
         "run_id": run_dir.name,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "git_commit": commit,
@@ -128,9 +173,7 @@ def write_manifest(config, run_dir, corpora):
         "seed_corpus_sha256": _sha256(config.seed_corpus) if config.seed_corpus else None,
         "real_corpus": str(config.real_corpus) if config.real_corpus else None,
         "real_corpus_sha256": _sha256(config.real_corpus) if config.real_corpus else None,
-        "prompt_sha256": {path.name: _sha256(path) for path in sorted((run_dir / "prompts").glob("*.md"))},
-        "architecture_sha256": {
-            path.name: _sha256(path) for path in sorted((run_dir / "architectures").glob("*.md"))
-        },
+        "prompt_sha256": prompt_hashes,
+        "architecture_sha256": architecture_hashes,
         "corpora": corpora,
     })
