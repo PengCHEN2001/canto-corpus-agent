@@ -1,19 +1,37 @@
 # Evaluation tools
 
-## File guide
+## Markdown document index
+
+| Document | What you will find there |
+| --- | --- |
+| [Project README](../README.md) | The project goal, current status, and directory tree for code, data, and saved results. |
+| [Seed corpus guide](../seed_fabrication/README.md) | How to clean and export the source corpora, compute embeddings, and retrieve Cantonese seed sentences. |
+| `evaluation/README.md` (this page) | The document index, the purpose of each evaluation script, and commands for scoring saved outputs. |
+| [eval_protocol.md](eval_protocol.md) | The evaluation design: which models and fixed inputs were used, which metrics were selected, and how the agent will be compared with the baselines. |
+| [rubrics.md](rubrics.md) | What each score from 1 to 5 means for Cantonese authenticity, topic relevance, semantic adequacy, and Standard Written Chinese fluency. |
+| [inputs/generation/README.md](inputs/generation/README.md) | How the 30 generation seeds were selected, where the prompts are saved, and which conditions the two generators shared. |
+| [pilot_observations.md](pilot_observations.md) | The small COMET and COMETKiwi trials, with the example scores that explain why COMET was kept as a supplementary metric and COMETKiwi was dropped. |
+| [pilot/generation/judge_pilot_observations.md](pilot/generation/judge_pilot_observations.md) | What happened in the first Qwen Judge trial on ten pairs from each generator and what the trial revealed about the scoring prompt. |
+| [generation_judge_observations.md](generation_judge_observations.md) | What the revised Qwen Judge did on the full generated datasets, with examples of missed errors and inconsistent scores. |
+| [translation_error_analysis.md](translation_error_analysis.md) | Errors in GPT and Qwen translations of the 200 fixed test sentences, including changes to time, questions, and idioms. |
+| [generation_baseline_observations.md](generation_baseline_observations.md) | How GPT and Qwen generated their parallel corpora and what they returned: complete row counts, duplicates, diversity, and saved run details. |
+| [generation_error_analysis.md](generation_error_analysis.md) | Which problems appear in the generated sentence pairs, with examples of narrow topic coverage, awkward wording, and missing translation details that motivate agent checks. |
+
+For the **Group Report**, use the protocol for the methods section, the generation baseline observations for the generation results, and the two error analyses for concrete examples. The pilot notes and the full Judge analysis explain why the metrics were selected and how to interpret the ratings.
+
+## Input files and scripts
 
 | Location | Purpose |
 | --- | --- |
-| [eval_protocol.md](eval_protocol.md) and [rubrics.md](rubrics.md) | Evaluation design and the four criteria for rating generated pairs. |
 | `inputs/translation_200/` | The fixed translation set. `inputs.csv` goes to the translator, `references.csv` goes to the scorer, and `metadata.json` records sample selection. |
-| [inputs/generation/](inputs/generation/README.md) | The fixed generation seeds, exact prompts, and sampling metadata shared by the baselines. |
-| `pilot/` | Small translation and Judge trials, including constructed control pairs. [COMET and COMETKiwi observations](pilot_observations.md) |
+| `inputs/generation/` | The fixed generation seeds, exact prompts, and sampling metadata shared by the baselines. |
+| `pilot/` | Inputs and outputs from the small translation and Judge trials, including constructed control pairs. |
 | `eval_code/select_translation.py` and `eval_code/prepare_generation.py` | Prepare the two sets of fixed experiment inputs. |
 | `eval_code/translate_local.py` and `eval_code/generate_local.py` | Run the local Qwen translation and parallel-pair generation baselines. |
 | `eval_code/translation.py`, `eval_code/comet_score.py`, and `eval_code/corpus.py` | Calculate BLEU and chrF, COMET, and corpus repetition and diversity, respectively. |
 | `eval_code/judge.py` and `eval_code/judge_report.py` | Request pair ratings from a local model and join them back to the original corpus for review. |
 
-Saved baseline results are under `runs/evaluation/` at the project root. For interpretation, see the [translation error analysis](translation_error_analysis.md), [generation setup and results](generation_baseline_observations.md), [generation error analysis](generation_error_analysis.md), and [Judge reliability findings](generation_judge_observations.md).
+Saved baseline results are under `runs/evaluation/` at the project root.
 
 ## Scoring commands
 

@@ -48,7 +48,7 @@ The tree lists the main code, experiment inputs, and saved baseline outputs.
 
 The two translation folders each contain a `predictions.csv` with that model's translations. The two generation folders each contain a `generated.csv` with that model's Cantonese–Chinese output, a `corpus_scores.json` with Python repetition and diversity measures, and a `judge_review_v2.csv` with exploratory ratings from the local Qwen Judge.
 
-Some files shown here are local and may be absent from a fresh clone. See the [seed corpus guide](seed_fabrication/README.md) for corpus export and retrieval commands, and the [evaluation guide](evaluation/README.md) for scoring commands and analyses.
+Some files shown here are local and may be absent from a fresh clone. See the [Markdown document index](evaluation/README.md#markdown-document-index) for the purpose of every project note, the [seed corpus guide](seed_fabrication/README.md) for corpus export and retrieval, and the [evaluation guide](evaluation/README.md#scoring-commands) for scoring commands.
 
 ## Evaluation and status
 
