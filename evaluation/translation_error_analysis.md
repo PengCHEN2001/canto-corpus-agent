@@ -6,7 +6,7 @@ We used GPT to help inspect the Cantonese sources, reference translations, and o
 
 | ID | Cantonese source or excerpt | Model output or excerpt (COMET) | Finding |
 |---|---|---|---|
-| 808 | 七点十个字太迟嘞，到时仲要买飞……七点八个字啦！ | Qwen: 七点十个字太迟了，到时候还要买飞……七点八个字啦！ (0.619) | Leaves 7:50, 7:40 and 买票 in Cantonese. |
+| 808 | 七点十个字太迟嘞，到时仲要买飞……七点八个字啦！ | Qwen: 七点十个字太迟了，到时候还要买飞……七点八个字啦！ (0.619) | Leaves the Cantonese forms for 7:50, 7:40, and buying tickets untranslated. |
 | 844 | 听日几号啊？ | Qwen: 今天几号啊？ (0.945) | Changes tomorrow to today despite the high score. |
 | 169 | 呢件马甲系唔系羽绒嘅，轻唔轻身？ | Qwen: 这件马甲不是羽绒的，轻不轻便？ (0.940) | Turns a yes/no question into a negative assertion. |
 | 726 | 靓女，今晚赏唔赏面食个饭啊？ | Qwen: 靓女，今晚想吃面食吗？ (0.776) | Misreads an invitation to dinner as a question about eating flour-based food. |
@@ -22,4 +22,15 @@ We used GPT to help inspect the Cantonese sources, reference translations, and o
 
 In these time expressions, one 字 represents five minutes. [粵語辭叢, 字](https://jyutjyu.com/word/%E5%AD%97)
 
-The agent review should check time and amounts, Cantonese idioms, and changes to questions or other details. Cases such as ID 814 can also test whether the reviewer preserves a correct draft. To measure improvement, use separate examples and count both corrections and new errors introduced during review.
+## Error categories and checks for the agent
+
+Across the two baselines, we grouped the errors we observed into four areas for the agent to check when reviewing a draft translation.
+
+| Error category | What the agent should check | Illustrative IDs |
+| --- | --- | --- |
+| Time expressions and quantities | Verify dates, clock times, durations, and amounts against the Cantonese source. | 808, 844, 344 |
+| Questions and negation | Preserve whether the source asks a question or makes a statement, and whether it affirms or denies something. | 169 |
+| Cantonese vocabulary and idioms | Interpret colloquial expressions in context and check that they are rendered naturally in Standard Written Chinese. | 808, 726 |
+| Omissions and additions | Check that important details are preserved and that any added information is supported by the source. | 565 |
+
+During the agent evaluation, compare the initial and revised translations against the Cantonese source. Record both corrected errors and new errors introduced during revision. Cases such as ID 814 can help check whether review preserves a correct draft.
