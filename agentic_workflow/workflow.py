@@ -169,8 +169,22 @@ def _needs_source_revision(pair):
     )
 
 
-def _agent_topic(topic_index, topic, seeds, generation_prompt, config, system_config,
-                 client, trace, run_dir):
+def _render_scenario_plan(plan):
+    if not plan:
+        return ""
+    lines = ["本轮生成计划："]
+    for item in plan:
+        sentence_types = "、".join(item["sentence_types"])
+        lines.append(f"- {item['scenario']}：{item['count']} 句，句式以{sentence_types}为主")
+    lines.append("请按计划分配句子，避免场景、句式和开头过度集中。")
+    return "\n".join(lines)
+
+
+def _agent_topic(topic_index, topic, seeds, generation_prompt, scenario_plan, config,
+                 system_config, client, trace, run_dir):
+    plan_text = _render_scenario_plan(scenario_plan)
+    if plan_text:
+        generation_prompt = generation_prompt + "\n\n" + plan_text
     response = client.complete(
         [{"role": "user", "content": generation_prompt}],
         temperature=system_config.get("temperature", 0),
@@ -184,10 +198,11 @@ def _agent_topic(topic_index, topic, seeds, generation_prompt, config, system_co
             or not isinstance(item.get("cmn"), str)
         ):
             raise ValueError("generation response items require string yue and cmn fields")
+    trace_input = {"topic": topic, "seed_ids": [row["id"] for row in seeds]}
+    if plan_text:
+        trace_input["scenario_plan"] = plan_text
     _trace(
-        trace, run_dir, topic, "generation", 1,
-        {"topic": topic, "seed_ids": [row["id"] for row in seeds]},
-        generated, response,
+        trace, run_dir, topic, "generation", 1, trace_input, generated, response,
     )
     pairs = [
         _pair(
@@ -262,13 +277,14 @@ def run_agent(config, run_dir, trace, seed_groups, client=None):
     for topic_index, topic in enumerate(config.topics):
         rows.extend(_agent_topic(
             topic_index, topic, seed_groups[topic], generation_prompts[topic],
-            config, config.model, client, trace, run_dir,
+            config.scenario_plans.get(topic, []), config, config.model,
+            client, trace, run_dir,
         ))
     return rows
 
 
 def write_outputs(run_dir, rows):
-    final_path = run_dir / "corpus_c.csv"
+    final_path = run_dir / "agent.csv"
     accepted = [row for row in rows if row["status"] == "accepted"]
     write_csv(final_path, accepted)
     return {

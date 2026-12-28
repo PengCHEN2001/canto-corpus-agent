@@ -1,5 +1,5 @@
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -31,6 +31,39 @@ def _text_sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _validate_scenario_plans(plans, topics):
+    if not isinstance(plans, dict):
+        raise ValueError("scenario_plans must be an object")
+    unknown_topics = set(plans) - set(topics)
+    if unknown_topics:
+        raise ValueError(f"scenario plans contain unknown topics: {sorted(unknown_topics)}")
+    for topic, items in plans.items():
+        if not isinstance(items, list) or not items:
+            raise ValueError(f"{topic}: scenario plan must be a nonempty list")
+        seen = set()
+        total = 0
+        for item in items:
+            scenario = item.get("scenario")
+            count = item.get("count")
+            sentence_types = item.get("sentence_types")
+            if not isinstance(scenario, str) or not scenario.strip():
+                raise ValueError(f"{topic}: scenario must be a nonempty string")
+            if scenario in seen:
+                raise ValueError(f"{topic}: duplicate scenario {scenario!r}")
+            seen.add(scenario)
+            if type(count) is not int or count <= 0:
+                raise ValueError(f"{topic}: scenario count must be a positive integer")
+            if (
+                not isinstance(sentence_types, list)
+                or not sentence_types
+                or any(not isinstance(value, str) or not value.strip() for value in sentence_types)
+            ):
+                raise ValueError(f"{topic}: sentence_types must be a nonempty string list")
+            total += count
+        if total != 50:
+            raise ValueError(f"{topic}: scenario counts must sum to 50, got {total}")
+
+
 @dataclass
 class ExperimentConfig:
     seed_corpus: Path
@@ -40,6 +73,7 @@ class ExperimentConfig:
     validation_threshold: int
     near_duplicate_threshold: float
     model: dict
+    scenario_plans: dict = field(default_factory=dict)
     architecture_version: str = "v2"
 
     @classmethod
@@ -52,14 +86,18 @@ class ExperimentConfig:
         )
         if not generation_prompts.is_absolute():
             generation_prompts = ROOT / generation_prompts
+        topics = tuple(payload.get("topics") or _topics(seed_corpus))
+        scenario_plans = payload.get("scenario_plans", {})
+        _validate_scenario_plans(scenario_plans, topics)
         return cls(
             seed_corpus=seed_corpus,
             generation_prompts=generation_prompts,
-            topics=tuple(payload.get("topics") or _topics(seed_corpus)),
+            topics=topics,
             max_revisions=payload.get("max_revisions", 2),
             validation_threshold=payload.get("validation_threshold", 4),
             near_duplicate_threshold=payload.get("near_duplicate_threshold", 0.92),
             model=payload["model"],
+            scenario_plans=scenario_plans,
             architecture_version=payload.get("architecture_version", "v2"),
         )
 
@@ -76,6 +114,7 @@ class ExperimentConfig:
             "validation_threshold": self.validation_threshold,
             "near_duplicate_threshold": self.near_duplicate_threshold,
             "model": self.model,
+            "scenario_plans": self.scenario_plans,
             "architecture_version": self.architecture_version,
         }
 

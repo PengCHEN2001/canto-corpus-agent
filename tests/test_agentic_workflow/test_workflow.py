@@ -82,6 +82,24 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(len(client.calls), 4)
         self.assertEqual(client.calls[0][0][0]["content"], "baseline generation prompt")
 
+    def test_scenario_plan_is_appended_to_baseline_prompt(self):
+        self.config.scenario_plans = {
+            "购物": [{
+                "scenario": "商品咨询",
+                "count": 50,
+                "sentence_types": ["疑问", "确认"],
+            }],
+        }
+        client = FakeClient([
+            [{"yue": "你食飯未？", "cmn": "你吃饭了吗？"}],
+            [validation("C-t01-001")],
+        ])
+        run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        prompt = client.calls[0][0][0]["content"]
+        self.assertTrue(prompt.startswith("baseline generation prompt"))
+        self.assertIn("本轮生成计划：", prompt)
+        self.assertIn("商品咨询：50 句", prompt)
+
     def test_source_issue_allows_yue_revision_even_with_high_scores(self):
         client = FakeClient([
             [{"yue": "这个多少钱？", "cmn": "这个多少钱？"}],
@@ -160,7 +178,7 @@ class WorkflowTest(unittest.TestCase):
                   if record["record_type"] == "trace"]
         self.assertEqual(stages.count("generation"), 1)
 
-    def test_write_outputs_uses_only_corpus_c(self):
+    def test_write_outputs_uses_only_agent_csv(self):
         rows = [{
             "pair_id": "C-t01-001", "topic": "购物", "seed_ids": "0",
             "yue": "你食飯未？", "cmn": "你吃饭了吗？", "model_name": "fake",
@@ -168,7 +186,7 @@ class WorkflowTest(unittest.TestCase):
             "status": "accepted", "error_codes": "",
         }]
         result = write_outputs(self.run_dir, rows)
-        self.assertEqual(result["corpus_path"], "corpus_c.csv")
+        self.assertEqual(result["corpus_path"], "agent.csv")
         self.assertEqual(result["generated_rows"], 1)
         self.assertEqual(result["final_rows"], 1)
         self.assertFalse((self.run_dir / "raw_corpus_c.csv").exists())

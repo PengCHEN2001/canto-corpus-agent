@@ -2,6 +2,32 @@
   "seed_corpus": "evaluation/inputs/generation/seed_corpus.csv",
   "generation_prompts": "evaluation/inputs/generation/prompts.json",
   "topics": ["购物", "出行", "就餐"],
+  "scenario_plans": {
+    "购物": [
+      {"scenario": "商品咨询", "count": 8, "sentence_types": ["疑问", "确认"]},
+      {"scenario": "价格优惠", "count": 8, "sentence_types": ["询问", "议价"]},
+      {"scenario": "支付结账", "count": 8, "sentence_types": ["疑问", "陈述"]},
+      {"scenario": "配送", "count": 8, "sentence_types": ["询问", "请求"]},
+      {"scenario": "退换货", "count": 8, "sentence_types": ["说明", "请求"]},
+      {"scenario": "商品推荐", "count": 10, "sentence_types": ["建议", "说明"]}
+    ],
+    "出行": [
+      {"scenario": "问路", "count": 8, "sentence_types": ["疑问", "请求"]},
+      {"scenario": "交通工具", "count": 8, "sentence_types": ["询问", "确认"]},
+      {"scenario": "购票班次", "count": 10, "sentence_types": ["疑问", "陈述"]},
+      {"scenario": "换乘", "count": 8, "sentence_types": ["请求", "说明"]},
+      {"scenario": "行李安全", "count": 8, "sentence_types": ["提醒", "疑问"]},
+      {"scenario": "延误", "count": 8, "sentence_types": ["询问", "抱怨"]}
+    ],
+    "就餐": [
+      {"scenario": "点餐", "count": 10, "sentence_types": ["请求", "疑问"]},
+      {"scenario": "口味推荐", "count": 8, "sentence_types": ["建议", "说明"]},
+      {"scenario": "订位", "count": 8, "sentence_types": ["请求", "确认"]},
+      {"scenario": "结账分账", "count": 8, "sentence_types": ["请求", "陈述"]},
+      {"scenario": "外卖", "count": 8, "sentence_types": ["询问", "说明"]},
+      {"scenario": "投诉退换", "count": 8, "sentence_types": ["抱怨", "请求"]}
+    ]
+  },
   "max_revisions": 2,
   "validation_threshold": 4,
   "near_duplicate_threshold": 0.92,

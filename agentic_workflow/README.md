@@ -1,15 +1,17 @@
 
 ## Workflow
 
+For each topic:
+
 1. Load the frozen seed sentences for the topic.
-2. Reuse the exact Baseline generation prompt, which requests 50 joint Cantonese–Chinese pairs.
+2. Reuse the exact Baseline generation prompt and append an optional scenario × sentence-type plan for one joint Cantonese–Chinese generation call.
 3. Check required fields, seed copies, exact duplicates, and near duplicates.
 4. Validate four quality scores plus critical_errors, source_issues, and translation_issues.
 5. Revise only failed pairs:
    - source issues may revise both yue and cmn;
    - translation-only issues preserve yue and revise cmn only.
 6. Revalidate only revised pairs against seeds and accepted sentences.
-7. Export accepted pairs to corpus_c.csv.
+7. Export accepted pairs to agent.csv.
 
 ## Requirements
 
@@ -30,11 +32,11 @@ Each run creates a new directory under `runs/evaluation/generation/agentic_workf
 
 ```text
 <run_id>/
-├── corpus_c.csv
+├── agent.csv
 └── records.jsonl
 ```
 
-- `corpus_c.csv`: accepted pairs only.
+- `agent.csv`: accepted pairs only.
 - `records.jsonl`: append-only typed records for configuration, prompts, architecture, experiments, traces, iteration/error analysis, and artefact metadata.
 
 No raw corpus file, A/B corpus file, or merged corpus file is created. Initial generations and revisions remain available in the generation/revision trace records.
@@ -48,7 +50,6 @@ Evaluation remains in the existing `evaluation/eval_code/` tools. This package d
 - `max_revisions`: maximum revision rounds after initial validation.
 - `validation_threshold`: minimum accepted score for each of the four dimensions.
 - `near_duplicate_threshold`: `difflib.SequenceMatcher` ratio used by the duplicate check.
+- `scenario_plans`: optional per-topic scenario counts and sentence types; counts must sum to 50.
 
 Agent duplicate checks are per topic. Near-duplicate comparison is O(n²) and intended for small to medium corpora.
-
-The Baseline generation prompt fixes the request at 50 pairs per topic.

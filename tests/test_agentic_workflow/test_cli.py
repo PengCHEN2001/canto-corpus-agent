@@ -34,7 +34,7 @@ def complete(messages, *, temperature, max_tokens):
 
 
 class CLITest(unittest.TestCase):
-    def test_run_creates_only_corpus_c_and_records(self):
+    def test_run_creates_only_agent_csv_and_records(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             config_path = root / "config.json"
@@ -49,7 +49,7 @@ class CLITest(unittest.TestCase):
                 run_command(SimpleNamespace(config=str(config_path), output_dir=str(run_dir)))
             self.assertEqual(
                 {path.name for path in run_dir.iterdir()},
-                {"corpus_c.csv", "records.jsonl"},
+                {"agent.csv", "records.jsonl"},
             )
             records = read_records(run_dir / "records.jsonl")
             self.assertEqual(
@@ -60,7 +60,7 @@ class CLITest(unittest.TestCase):
                 },
             )
             artefact_index = get_record(records, "artefact_index")
-            self.assertEqual(artefact_index["corpus"]["corpus_path"], "corpus_c.csv")
+            self.assertEqual(artefact_index["corpus"]["corpus_path"], "agent.csv")
             self.assertEqual(artefact_index["corpus"]["generated_rows"], 1)
             self.assertNotIn("raw_path", artefact_index["corpus"])
             baseline_prompts = json.loads(
