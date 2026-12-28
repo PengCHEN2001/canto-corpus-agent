@@ -76,7 +76,7 @@ Each translation run saves:
 └── records.jsonl              # preparation, config, prompt, every call, summary
 ```
 
-Snapshots are updated after successful or terminally failed batches. Failed IDs have empty predictions and explicit failure status. An interrupted run may still contain pending IDs; the summary is written only after processing all batches. A run with failed IDs exits with an error after saving available drafts. All responses returned by the shared model client, including invalid JSON or ID mismatches, are recorded with token usage and latency. Transport/client errors are also recorded. Existing drafts are never silently overwritten on rerun.
+Snapshots are updated after successful or terminally failed batches. Failed IDs have empty predictions and explicit failure status. An interrupted run may still contain pending IDs; the summary is written only after processing all batches. If initial translation leaves failed IDs, the final completeness stage gives only the missing/blank sentences a bounded single-sentence repair attempt. Initial drafts and failure traces are retained. All responses returned by the shared model client, including invalid JSON or ID mismatches, are recorded with token usage and latency. Transport/client errors are also recorded. Existing drafts are never silently overwritten on rerun.
 
 These are first drafts. No external evaluation runs automatically.
 
@@ -138,6 +138,35 @@ Additional outputs:
 - `records.jsonl`: settings, exact prompts, model/tool call records, and summaries.
 
 Old nine-category pilot runs are preserved as evidence; their review files do not use the current schema. Use a new run directory for the simplified reviewer. Final evaluation remains a separate operation using `evaluation/eval_code/`.
+
+## Final translation completeness check
+
+`translate` and `revise-translation` finish with a Python completeness check. It
+compares the output against every original input ID, rejects duplicate or
+unexpected IDs, and detects missing rows, empty strings, and whitespace-only
+translations. This checks availability, not translation quality.
+
+If all translations are present, this stage makes no model calls. Otherwise,
+only missing/blank IDs enter `completion_repair/`, in batches of one with at
+most two translation attempts per sentence (the configured single-sentence
+retry count is capped at one extra attempt). Successful sentences follow the
+same requested review/revision stages as the main run. The repair subrun keeps
+its own inputs, prompts, model/tool responses, usage, timing, and summaries;
+the main `records.jsonl` links to it. Original drafts and review files stay
+intact. A sentence still unavailable after repair remains empty with an explicit
+failure status. No sentence is silently dropped.
+
+Final outputs:
+
+- `predictions.csv`: final `id,prediction`, including repaired sentences, in original input order. Use this file with the existing translation evaluators.
+- `final_status.csv`: each ID's completeness status (`complete`, `recovered`, or `failed`) and its separate language-review status.
+- `records.jsonl`: completeness checks, the optional repair-subrun location, and the final completeness summary.
+
+Remaining empty predictions or failed reviews cause a nonzero command exit
+after saving outputs. Linguistic issues marked `unresolved` are retained in the
+review status; a nonempty output is not automatically a correct translation.
+Final output files are not overwritten on rerun. Prepare a new run directory
+for another experiment.
 
 ## Outputs
 

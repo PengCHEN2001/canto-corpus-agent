@@ -9,7 +9,7 @@ from unittest.mock import patch
 from agentic_workflow.common import read_records
 from agentic_workflow.llm import LLMResponse
 from agentic_workflow.translation.cli import translate_command
-from agentic_workflow.translation.dictionary import load_dictionary_lookup
+from agentic_workflow.translation.revision import _dictionary_results
 from agentic_workflow.translation.input import prepare_translation_input
 from agentic_workflow.translation.review import run_translation_review
 from agentic_workflow.translation.revision import run_translation_revision
@@ -74,12 +74,12 @@ class TranslationRevisionTest(unittest.TestCase):
         lookups, seen = [], []
         def lookup(**kwargs):
             lookups.append(kwargs)
-            return {"definition": "明天", "example": "聽日見"}
+            return {"results": [{"query": term, "found": True, "entries": [{"definition": "明天", "example": "聽日見"}]} for term in kwargs["terms"]]}
         run_translation_revision(self.settings, run_dir, self.candidate_client(seen=seen), dictionary_lookup=lookup)
-        self.assertEqual(lookups, [{"term": "聽日", "yue": "聽日幾號啊？"}])
+        self.assertEqual(lookups, [{"terms": ["聽日"]}])
         result = seen[0][0]["dictionary_results"][0]
         self.assertEqual(result["status"], "found")
-        self.assertEqual(result["entries"]["definition"], "明天")
+        self.assertEqual(result["entries"][0]["definition"], "明天")
         trace = read_records(run_dir / "records.jsonl")
         self.assertTrue(any(r.get("stage") == "dictionary_lookup" and r["status"] == "found" for r in trace))
 
@@ -89,10 +89,9 @@ class TranslationRevisionTest(unittest.TestCase):
                                  dictionary_lookup=lambda **k: self.fail("unexpected lookup"))
 
     def test_unavailable_failed_and_not_found_lookup_do_not_block_revision(self):
-        from agentic_workflow.translation.dictionary import lookup_dictionary
         issues = [error(terms=["聽日"])]
-        self.assertEqual(lookup_dictionary(issues, "聽日")[0]["status"], "unavailable")
-        self.assertEqual(lookup_dictionary(issues, "聽日", lambda **k: [])[0]["status"], "not_found")
+        self.assertEqual(_dictionary_results(issues, lambda **k: {"error": {"code": "dictionary_unavailable", "message": "missing data"}})[0]["status"], "unavailable")
+        self.assertEqual(_dictionary_results(issues, lambda **k: {"results": [{"query": "聽日", "found": False, "entries": []}]})[0]["status"], "not_found")
         def failed(**kwargs):
             raise TimeoutError("offline")
         run_dir = self.prepare_reviewed(issues)
@@ -144,13 +143,14 @@ class TranslationRevisionTest(unittest.TestCase):
         self.assertEqual(summary["calls"], 0)
         self.assertEqual(summary["unresolved_ids"], ["a"])
 
-    def test_dictionary_plugin_loader_and_round_limit(self):
-        self.assertIsNone(load_dictionary_lookup(None))
-        with patch("agentic_workflow.translation.dictionary.import_module", return_value=SimpleNamespace(lookup=lambda **k: [])):
-            self.assertTrue(callable(load_dictionary_lookup("example:lookup")))
-        for spec in ("missing", "example:", ":lookup"):
-            with self.assertRaises(ValueError):
-                load_dictionary_lookup(spec)
+    def test_dictionary_batch_limit_and_round_limit(self):
+        calls = []
+        def lookup(terms):
+            calls.append(terms)
+            return {"results": [{"query": t, "found": False, "entries": []} for t in terms]}
+        results = _dictionary_results([error(terms=[str(i) for i in range(23)])], lookup)
+        self.assertEqual([len(x) for x in calls], [10, 10, 3])
+        self.assertEqual(len(results), 23)
         with self.assertRaises(ValueError):
             TranslationSettings.from_dict({"model": {"model": "fake"}, "max_revisions": 3})
 

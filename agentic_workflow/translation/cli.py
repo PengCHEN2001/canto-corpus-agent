@@ -7,6 +7,7 @@ from .input import prepare_translation_input
 from .workflow import TranslationSettings, run_initial_translation
 from .review import run_translation_review
 from .revision import run_translation_revision
+from .completion import finalize_translation
 
 
 def prepare_translation_command(args):
@@ -37,12 +38,11 @@ def translate_command(args):
         if revise:
             revision_summary = run_translation_revision(settings, run_dir)
             _print_revision_summary(revision_summary, run_dir)
-        if review_summary["status"] == "partial":
-            raise ValueError("review is incomplete; see review_results.jsonl and review.csv")
-    if summary["failed_ids"]:
-        print(f"Failed IDs: {', '.join(summary['failed_ids'])}; see translation_status.csv")
-        raise ValueError("initial translation is incomplete; successful drafts and failure records were saved")
-    return summary
+    final_summary = finalize_translation(settings, run_dir, review=getattr(args, "review", False), revise=revise)
+    _print_completion_summary(final_summary, run_dir)
+    if final_summary["status"] == "partial":
+        raise ValueError("final output is incomplete or has failed reviews; see final_status.csv")
+    return final_summary
 
 
 def _print_review_summary(summary, run_dir):
@@ -71,7 +71,19 @@ def revise_translation_command(args):
     settings = TranslationSettings.from_dict(json.loads(Path(args.config).read_text(encoding="utf-8")))
     summary = run_translation_revision(settings, args.run_dir)
     _print_revision_summary(summary, args.run_dir)
-    return summary
+    final_summary = finalize_translation(settings, args.run_dir, revise=True)
+    _print_completion_summary(final_summary, args.run_dir)
+    if final_summary["status"] == "partial":
+        raise ValueError("final output is incomplete or has failed reviews; see final_status.csv")
+    return final_summary
+
+
+def _print_completion_summary(summary, run_dir):
+    print(f"final completeness: {summary['nonempty_rows']}/{summary['input_rows']} nonempty translations")
+    print(Path(run_dir) / "predictions.csv")
+    if summary["failed_ids"]:
+        print(f"Translation failures: {', '.join(summary['failed_ids'])}; see final_status.csv")
+
 
 
 def _input_arguments(parser):
