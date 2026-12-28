@@ -1,8 +1,35 @@
 from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
+import re
 import time
 from urllib.request import Request, urlopen
+
+
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
+
+def load_project_env(path=ENV_FILE):
+    """Load simple KEY=VALUE entries without executing the local .env file."""
+    path = Path(path)
+    if not path.exists():
+        return
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            raise ValueError(f"{path}:{line_number}: expected KEY=VALUE")
+        name, value = line.split("=", 1)
+        name = name.strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise ValueError(f"{path}:{line_number}: invalid environment variable name")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        if value:
+            os.environ.setdefault(name, value)
 
 
 @dataclass
@@ -22,6 +49,7 @@ class ChatClient:
 
     @classmethod
     def from_mapping(cls, config):
+        load_project_env()
         base_url = config.get("base_url") or os.environ.get(config.get("base_url_env", ""), "")
         if not base_url:
             raise ValueError("model config requires base_url or base_url_env")

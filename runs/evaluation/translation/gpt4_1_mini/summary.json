@@ -1,0 +1,10 @@
+{
+  "task": "direct_translation",
+  "model": "gpt-4.1-mini",
+  "input_rows": 200,
+  "translated_rows": 200,
+  "failed_ids": [],
+  "calls": 40,
+  "predictions": "predictions.csv",
+  "records": "records.jsonl"
+}

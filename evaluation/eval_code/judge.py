@@ -10,6 +10,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from agentic_workflow.llm import parse_json
+
 from .common import indexed, read_csv
 
 DIMENSIONS = ("cantonese_authenticity", "topic_relevance", "semantic_adequacy", "chinese_fluency")
@@ -17,7 +19,7 @@ RUBRIC = Path(__file__).resolve().parents[1] / "rubrics.md"
 
 
 def parse_response(content, expected_ids):
-    payload = json.loads(content)
+    payload = parse_json(content)
     if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
         raise ValueError("response must be an object with a results array")
     results = payload["results"]
@@ -30,13 +32,15 @@ def parse_response(content, expected_ids):
         for dimension in DIMENSIONS:
             if type(row.get(dimension)) is not int or not 1 <= row[dimension] <= 5:
                 raise ValueError(f"{row['pair_id']}: {dimension} must be an integer from 1 to 5")
-        if not isinstance(row.get("feedback"), str) or not row["feedback"].strip():
-            raise ValueError(f"{row['pair_id']}: feedback must be a nonempty string")
+        if not isinstance(row.get("feedback"), str):
+            raise ValueError(f"{row['pair_id']}: feedback must be a string")
+        if not row["feedback"].strip() and any(row[dimension] < 5 for dimension in DIMENSIONS):
+            raise ValueError(f"{row['pair_id']}: deductions require feedback")
     return {row["pair_id"]: row for row in results}
 
 
-def request_batch(url, model, rubric, batch, timeout):
-    prompt = (
+def build_prompt(rubric, batch):
+    return (
         "Score every item independently using this rubric. The four dimensions must not "
         "influence each other: authenticity and topic relevance concern the Cantonese source, "
         "semantic adequacy compares source and translation, and Chinese fluency concerns the "
@@ -50,6 +54,10 @@ def request_batch(url, model, rubric, batch, timeout):
         "chinese_fluency (each integer 1–5), and concise feedback. Preserve each pair_id.\n\n"
         + rubric + "\n\nItems:\n" + json.dumps(batch, ensure_ascii=False)
     )
+
+
+def request_batch(url, model, rubric, batch, timeout):
+    prompt = build_prompt(rubric, batch)
     body = json.dumps({
         "model": model,
         "messages": [{"role": "user", "content": prompt}],

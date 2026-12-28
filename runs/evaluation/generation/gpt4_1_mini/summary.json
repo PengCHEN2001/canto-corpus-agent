@@ -1,0 +1,82 @@
+{
+  "task": "direct_generation",
+  "model": "gpt-4.1-mini",
+  "topics": [
+    "购物",
+    "出行",
+    "就餐"
+  ],
+  "requested_rows": 150,
+  "returned_rows": 150,
+  "exported_rows": 150,
+  "complete_rows": 150,
+  "invalid_rows": 0,
+  "calls": [
+    {
+      "topic": "购物",
+      "raw_response": "购物.json",
+      "returned_rows": 50,
+      "error": null,
+      "usage": {
+        "completion_tokens": 3623,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "prompt_tokens": 475,
+        "prompt_tokens_details": {
+          "audio_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 4098
+      },
+      "latency_seconds": 19.879000749904662
+    },
+    {
+      "topic": "出行",
+      "raw_response": "出行.json",
+      "returned_rows": 50,
+      "error": null,
+      "usage": {
+        "completion_tokens": 3490,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "prompt_tokens": 469,
+        "prompt_tokens_details": {
+          "audio_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 3959
+      },
+      "latency_seconds": 21.95449237478897
+    },
+    {
+      "topic": "就餐",
+      "raw_response": "就餐.json",
+      "returned_rows": 50,
+      "error": null,
+      "usage": {
+        "completion_tokens": 3062,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "prompt_tokens": 389,
+        "prompt_tokens_details": {
+          "audio_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 3451
+      },
+      "latency_seconds": 22.851876125205308
+    }
+  ]
+}

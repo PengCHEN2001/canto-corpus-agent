@@ -13,6 +13,7 @@ from seed_fabrication.text_utils import text_key
 
 from .common import ROOT
 from .generation import validate_generation_settings
+from .llm import load_project_env
 from .translation.workflow import TranslationSettings
 
 SEED_REQUIRED = ("id", "yue", "target_topic")
@@ -138,6 +139,7 @@ class ExperimentConfig:
         return cls(topics, seed_corpus, seeds_per_topic, target_pairs, retrieval, generation, translation)
 
     def check_model_endpoint(self):
+        load_project_env()
         name = self.model.get("base_url_env")
         resolved = self.model.get("base_url") or (os.environ.get(name) if name else None)
         if not resolved:

@@ -7,3 +7,4 @@ __pycache__/
 !.env.example
 data/
 *config.json
+evaluation/api_baseline.local.json

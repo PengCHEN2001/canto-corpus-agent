@@ -28,10 +28,41 @@ For the **Group Report**, use the protocol for the methods section, the generati
 | `pilot/` | Inputs and outputs from the small translation and Judge trials, including constructed control pairs. |
 | `eval_code/select_translation.py` and `eval_code/prepare_generation.py` | Prepare the two sets of fixed experiment inputs. |
 | `eval_code/translate_local.py` and `eval_code/generate_local.py` | Run the local Qwen translation and parallel-pair generation baselines. |
+| `eval_code/api_baseline.py` | Run direct translation or generation through an authenticated OpenAI-compatible API, using the same frozen inputs. |
 | `eval_code/translation.py`, `eval_code/comet_score.py`, and `eval_code/corpus.py` | Calculate BLEU and chrF, COMET, and corpus repetition and diversity, respectively. |
 | `eval_code/judge.py` and `eval_code/judge_report.py` | Request pair ratings from a local model and join them back to the original corpus for review. |
+| `eval_code/api_judge.py` | Request the same four pair ratings through the configured API, saving scores, a readable summary, and raw call records. |
 
 Saved baseline results are under `runs/evaluation/` at the project root.
+
+## Direct API baseline
+
+The API runner reuses the Agent's `ChatClient` for authentication but keeps the
+direct baseline prompts and outputs separate from the Agent. Copy `.env.example`
+to `.env` at the repository root and fill in `LLM_MODEL`, `LLM_BASE_URL`, and
+`LLM_API_KEY` once. Both Agent and baseline load `.env` automatically; it is
+ignored by Git. The Agent still needs its JSON config for topics, seed retrieval,
+and workflow settings. Each baseline command requires a new output directory;
+no existing result is overwritten.
+
+```sh
+.venv/bin/python -m evaluation.eval_code.api_baseline translation \
+  --output-dir runs/evaluation/translation/gpt4_1_mini_pilot --limit 5
+
+.venv/bin/python -m evaluation.eval_code.api_baseline translation \
+  --output-dir runs/evaluation/translation/gpt4_1_mini
+
+.venv/bin/python -m evaluation.eval_code.api_baseline generation \
+  --output-dir runs/evaluation/generation/gpt4_1_mini
+```
+
+Translation uses the fixed 200 inputs, the existing direct-translation prompt,
+and batches of five by default. It writes `predictions.csv` (`id,prediction`),
+`records.jsonl`, and `summary.json`. Generation uses the frozen three topic
+prompts without Agent filtering or top-ups: one 50-pair request per topic. It
+writes `generated.csv` (`pair_id,topic,yue,cmn`), each raw response, invalid
+rows, and a count summary. Use `--topics 购物` for a one-topic generation pilot;
+its prompt still requests 50 pairs. Score these CSV files with the commands below.
 
 ## Scoring commands
 
@@ -78,3 +109,30 @@ The default endpoint is `http://127.0.0.1:11434/v1/chat/completions`; change it 
 ```
 
 The generated-pair pilot and full exploratory results are documented in `pilot/generation/judge_pilot_observations.md` and `generation_judge_observations.md`. The local Qwen Judge showed weak discrimination on the full corpora, so these raw scores need human calibration before they can support a formal quality comparison.
+
+For a GPT-4.1 mini Judge pilot, use the same `LLM_MODEL`, `LLM_BASE_URL`, and
+`LLM_API_KEY` from the ignored root `.env`. This API command uses the **same
+rubric and prompt** as the local Judge and scores 10 shuffled complete pairs:
+
+```sh
+.venv/bin/python -m evaluation.eval_code.api_judge \
+  --input runs/evaluation/generation/gpt4_1_mini/generated.csv \
+  --output runs/evaluation/generation/gpt4_1_mini/judge_pilot_10.jsonl \
+  --limit 10
+```
+
+Read `judge_pilot_10.summary.json` for means and score counts. The JSONL file
+contains each pair's four ratings and feedback; `judge_pilot_10.calls.jsonl`
+retains raw API replies and token usage. The run also writes
+`judge_pilot_10_review.csv` for spreadsheet review and
+`judge_pilot_10_review_summary.json` for overall and per-topic averages.
+The accompanying `judge_pilot_10_report.md` presents the averages, topic tables,
+and score distributions in a readable Markdown report.
+Pilot rows outside the sample are marked `not_scored` in the CSV. A full run omits `--limit` and uses a
+new output name. Apply the same Judge model, rubric, batch size, and shuffle
+seed to every system before comparing their scores. The API Judge also needs
+human calibration; agreement cannot be assumed from a successful JSON reply.
+
+If a partial API run stops after saving a raw reply, rerun the same command
+with `--resume`. Keep the same input, model, batch size, seed, and limit; the
+saved reply is parsed first, so that batch is not charged again.

@@ -1,0 +1,31 @@
+{
+  "scored_rows": 150,
+  "judge_model": "gpt-4.1-mini",
+  "rubric_sha256": "c0ce57a51690e316002cdcbe37509411c60363d57cebc6ebc99334a8de030ee6",
+  "mean_scores": {
+    "cantonese_authenticity": 4.987,
+    "topic_relevance": 5,
+    "semantic_adequacy": 4.96,
+    "chinese_fluency": 4.993
+  },
+  "score_counts": {
+    "cantonese_authenticity": {
+      "4": 2,
+      "5": 148
+    },
+    "topic_relevance": {
+      "5": 150
+    },
+    "semantic_adequacy": {
+      "4": 6,
+      "5": 144
+    },
+    "chinese_fluency": {
+      "4": 1,
+      "5": 149
+    }
+  },
+  "all_four_five_count": 141,
+  "scores_path": "runs/evaluation/generation/gpt4_1_mini/judge_full.jsonl",
+  "calls_path": "runs/evaluation/generation/gpt4_1_mini/judge_full.calls.jsonl"
+}
