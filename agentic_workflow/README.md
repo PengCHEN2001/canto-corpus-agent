@@ -1,19 +1,15 @@
-# C-only Cantonese corpus agent
-
-This package implements Corpus C only: seed-driven joint generation of Cantonese–Chinese sentence pairs, followed by automatic validation and targeted revision. Baselines A and B remain in their existing saved result directories and are not regenerated here.
 
 ## Workflow
 
-For each topic:
-
-1. Load the frozen seed sentences.
-2. Reuse the exact Baseline generation prompt from `evaluation/inputs/generation/prompts.json` for one joint LLM call.
+1. Load the frozen seed sentences for the topic.
+2. Reuse the exact Baseline generation prompt, which requests 50 joint Cantonese–Chinese pairs.
 3. Check required fields, seed copies, exact duplicates, and near duplicates.
-4. Validate Cantonese authenticity, topic relevance, semantic adequacy, Chinese fluency, and critical translation errors.
-5. Revise failed pairs. Translation-only errors preserve the Cantonese source; source-quality errors may revise both sides.
-6. Revalidate only revised pairs and export accepted pairs.
-
-The default workflow performs one generation round. It does not check quantity deficits, does not check scenario gaps, and does not top up automatically.
+4. Validate four quality scores plus critical_errors, source_issues, and translation_issues.
+5. Revise only failed pairs:
+   - source issues may revise both yue and cmn;
+   - translation-only issues preserve yue and revise cmn only.
+6. Revalidate only revised pairs against seeds and accepted sentences.
+7. Export accepted pairs to corpus_c.csv.
 
 ## Requirements
 
