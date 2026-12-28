@@ -1,111 +1,58 @@
-# Agentic parallel-corpus workflow
+# C-only Cantonese corpus agent
 
-This package adds a small deterministic workflow around the existing frozen seed corpus and evaluation utilities. It does not change the existing seed fabrication or evaluation code.
+This package implements Corpus C only: seed-driven joint generation of Cantonese–Chinese sentence pairs, followed by automatic validation and targeted revision. Baselines A and B remain in their existing saved result directories and are not regenerated here.
 
-## What it runs
+## Workflow
 
-- `a`: direct generation for synthetic sources, or direct translation for real sources.
-- `b`: direct generation for synthetic sources, or direct translation for real sources.
-- `c`: optional Cantonese generation → Chinese translation → rule and LLM validation → revision of failed pairs.
+For each topic:
 
-All systems use the same source, topics, target count, model settings, and CSV schema. The agent adds validation and revision calls; their token usage and latency are recorded in the trace.
+1. Load the frozen seed sentences.
+2. Reuse the exact Baseline generation prompt from `evaluation/inputs/generation/prompts.json` for one joint LLM call.
+3. Check required fields, seed copies, exact duplicates, and near duplicates.
+4. Validate Cantonese authenticity, topic relevance, semantic adequacy, Chinese fluency, and critical translation errors.
+5. Revise failed pairs. Translation-only errors preserve the Cantonese source; source-quality errors may revise both sides.
+6. Revalidate only revised pairs and export accepted pairs.
 
-## Corpus sources
-
-`source_type` selects one of two inputs:
-
-- `synthetic`: load the frozen seed corpus, generate Cantonese, then translate.
-- `real`: load a real Cantonese CSV, skip generation, then translate.
-
-Real-corpus mode expects `id,yue,topic` columns and keeps every Cantonese source sentence unchanged. Direct systems perform one-shot translation; the agent records all four validation scores but revises only semantic-adequacy and Chinese-fluency failures.
-
-`seed_corpus` is required only for `source_type=synthetic`. Real-corpus runs can omit it.
-
-```json
-{
-  "source_type": "real",
-  "real_corpus": "data/corpora/real_cantonese.csv",
-  "topics": ["购物", "出行", "就餐"]
-}
-```
-
-Run synthetic and real sources in separate run directories so their metrics and budgets are not mixed.
+The default workflow performs one generation round. It does not check quantity deficits, does not check scenario gaps, and does not top up automatically.
 
 ## Requirements
 
 Python 3.9+ and an OpenAI-compatible chat endpoint. The package uses the standard library plus the repository's existing evaluation helpers. No Agent framework or new dependency is required.
 
-## Run
+The example configuration matches Baseline B: `mlx-community/Qwen3-8B-4bit`, temperature `0`, `max_tokens=9000`, and the local MLX endpoint on port `18080`. The local server should use the same thinking-disabled setup as the Baseline.
 
-Copy and edit the example config:
+## Run
 
 ```sh
 cp agentic_workflow/config.example.json agentic_workflow/config.json
 python3 -m agentic_workflow.cli run --config agentic_workflow/config.json
 ```
 
-Run only one system while iterating:
-
-```sh
-python3 -m agentic_workflow.cli run --config agentic_workflow/config.json --only c
-```
-
 Each run creates a new directory under `runs/evaluation/generation/agentic_workflow/` and never overwrites an existing run.
-
-## Evaluate
-
-```sh
-python3 -m agentic_workflow.cli evaluate --run-dir runs/evaluation/generation/agentic_workflow/<run_id>
-```
-
-Evaluation performs:
-
-- fixed-seed topic-stratified sampling of up to 100 rows per corpus;
-- blinded LLM-as-a-Judge scoring with the existing four-dimension rubric;
-- full-corpus Python statistics using `evaluation.eval_code.corpus`;
-- pair/Chinese duplicate rates and near-duplicate Cantonese rates;
-- full-corpus topic classification, match rate, coverage, entropy, and dominant-topic share.
 
 ## Outputs
 
 ```text
 <run_id>/
-├── corpus_a.csv / corpus_b.csv / corpus_c.csv      # accepted pairs only
-├── raw_corpus_a.csv / raw_corpus_b.csv / raw_corpus_c.csv
+├── corpus_c.csv
 └── records.jsonl
 ```
 
-`records.jsonl` is the single append-only record file. Each line is one JSON object with a `record_type`:
+- `corpus_c.csv`: accepted pairs only.
+- `records.jsonl`: append-only typed records for configuration, prompts, architecture, experiments, traces, iteration/error analysis, and artefact metadata.
 
-| Record type | Content |
-|---|---|
-| `config` | resolved run configuration |
-| `prompt` | exact prompt or rubric text |
-| `architecture` | workflow architecture description |
-| `experiment` | prompt, loop, budget, and architecture iterations |
-| `trace` | stage input/output, model, usage, latency, attempt |
-| `baseline_weakness` | baseline failure analysis |
-| `comparison` | agent-vs-baseline comparison and aggregate metrics |
-| `iteration_error` | iteration and error analysis |
-| `judge_sample` | fixed blind sample rows |
-| `judge_score` | raw Judge scores and feedback |
-| `judge_summary` | per-corpus Judge summary |
-| `python_metrics` | full-corpus Python metrics |
-| `topic_predictions` | full-corpus topic classifications |
-| `topic_summary` | topic coverage and distribution summary |
-| `artefact_index` | source/corpus paths, hashes, row counts, and labels |
+No raw corpus file, A/B corpus file, or merged corpus file is created. Initial generations and revisions remain available in the generation/revision trace records.
 
-No merged corpus file is created. The `comparison` record contains aggregate evaluation results.
+## External evaluation
 
-The first `experiment`, `baseline_weakness`, `comparison`, and `iteration_error` records are pending templates. When an analysis is completed, append a new record with the same `record_type` and `status="completed"`; record readers return the latest matching record.
+Evaluation remains in the existing `evaluation/eval_code/` tools. This package does not run Judge or Python evaluation. Corpus C is the final accepted output; filtering and revision are part of the Agent system and are not removed from the comparison.
 
-## Minimal loop settings
+## Minimal settings
 
-- `max_revisions`: maximum revision rounds after the initial validation.
+- `max_revisions`: maximum revision rounds after initial validation.
 - `validation_threshold`: minimum accepted score for each of the four dimensions.
-- `near_duplicate_threshold`: `difflib.SequenceMatcher` ratio used by the agent's rule check and Python evaluation.
-- `evaluation.sample_size`: Judge sample size per corpus.
+- `near_duplicate_threshold`: `difflib.SequenceMatcher` ratio used by the duplicate check.
 
-The first implementation intentionally uses batch calls per topic to keep the workflow simple and reduce overhead.
+Agent duplicate checks are per topic. Near-duplicate comparison is O(n²) and intended for small to medium corpora.
 
-Agent duplicate checks are per topic; Python evaluation reports duplicates across the full corpus. Near-duplicate comparison is O(n²) and intended for small to medium corpora.
+The Baseline generation prompt fixes the request at 50 pairs per topic.

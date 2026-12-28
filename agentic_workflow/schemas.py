@@ -8,8 +8,8 @@ from .common import append_jsonl
 
 
 PAIR_FIELDS = (
-    "pair_id", "topic", "seed_ids", "source_type", "source_id", "yue", "cmn", "source_system",
-    "model_name", "prompt_version", "architecture_version", "status", "error_codes",
+    "pair_id", "topic", "seed_ids", "yue", "cmn", "model_name",
+    "prompt_version", "architecture_version", "status", "error_codes",
 )
 
 

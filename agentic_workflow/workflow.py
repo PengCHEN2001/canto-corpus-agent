@@ -1,38 +1,35 @@
 import json
-from pathlib import Path
 
 from evaluation.eval_code.common import normalize
 from evaluation.eval_code.judge import DIMENSIONS
 
-from .common import (
-    index_by_id,
-    is_near_duplicate,
-    render_prompt,
-)
+from .common import index_by_id, is_near_duplicate, render_prompt
 from .llm import ChatClient, as_list, parse_json
 from .schemas import write_csv
 
 
-def _translate_items(items, system_config, client):
-    prompt = render_prompt("translation_v1.md", items=json.dumps(items, ensure_ascii=False))
-    response = client.complete(
-        [{"role": "user", "content": prompt}],
-        temperature=system_config.get("translation_temperature", 0),
-        max_tokens=system_config.get("max_tokens", 8000),
-    )
-    translated = index_by_id(
-        as_list(parse_json(response.content)),
-        [item["id"] for item in items],
-        "translation response",
-    )
-    translations = {item_id: item.get("cmn", "") for item_id, item in translated.items()}
-    return translations, response
+SOURCE_ERRORS = {
+    "missing_yue",
+    "seed_copy",
+    "duplicate_yue",
+    "near_duplicate_yue",
+    "low_cantonese_authenticity",
+    "low_topic_relevance",
+}
+CRITICAL_ERROR_TYPES = {
+    "negation",
+    "number_time",
+    "question",
+    "movement",
+    "entity",
+    "modality",
+}
 
 
-def _trace(trace, run_dir, corpus_id, topic, stage, attempt, inputs, outputs, response=None):
+def _trace(trace, run_dir, topic, stage, attempt, inputs, outputs, response=None):
     record = {
         "run_id": run_dir.name,
-        "corpus_id": corpus_id,
+        "corpus_id": "c",
         "topic": topic,
         "stage": stage,
         "attempt": attempt,
@@ -48,28 +45,24 @@ def _trace(trace, run_dir, corpus_id, topic, stage, attempt, inputs, outputs, re
     trace.write(record)
 
 
-def _pair(corpus_id, topic_index, index, topic, source_rows, yue, cmn,
-          source_type, source_id, source_system, model_name, prompt_version, architecture_version):
+def _pair(topic_index, index, topic, seeds, yue, cmn, model_name, config):
     return {
-        "pair_id": f"{corpus_id.upper()}-t{topic_index + 1:02d}-{index + 1:03d}",
+        "pair_id": f"C-t{topic_index + 1:02d}-{index + 1:03d}",
         "topic": topic,
-        "seed_ids": ";".join(row["id"] for row in source_rows) if source_type == "synthetic" else "",
-        "source_type": source_type,
-        "source_id": source_id,
+        "seed_ids": ";".join(row["id"] for row in seeds),
         "yue": yue,
         "cmn": cmn,
-        "source_system": source_system,
         "model_name": model_name,
-        "prompt_version": prompt_version,
-        "architecture_version": architecture_version,
+        "prompt_version": "agent_v2",
+        "architecture_version": config.architecture_version,
         "status": "accepted",
         "error_codes": "",
     }
 
 
-def _rule_errors(pairs, seed_keys, threshold, check_duplicates=True):
+def _rule_errors(pairs, seed_keys, threshold, excluded_yue=()):
     errors = {pair["pair_id"]: [] for pair in pairs}
-    seen = []
+    seen = [normalize(text) for text in excluded_yue if normalize(text)]
     for pair in pairs:
         pair_errors = errors[pair["pair_id"]]
         yue = normalize(pair["yue"])
@@ -79,148 +72,155 @@ def _rule_errors(pairs, seed_keys, threshold, check_duplicates=True):
             pair_errors.append("missing_cmn")
         if not yue:
             continue
-        if check_duplicates:
-            if yue in seed_keys:
-                pair_errors.append("seed_copy")
-            if yue in seen:
-                pair_errors.append("duplicate_yue")
-            elif any(is_near_duplicate(yue, previous, threshold) for previous in seen):
-                pair_errors.append("near_duplicate_yue")
+        if yue in seed_keys:
+            pair_errors.append("seed_copy")
+        if yue in seen:
+            pair_errors.append("duplicate_yue")
+        elif any(is_near_duplicate(yue, previous, threshold) for previous in seen):
+            pair_errors.append("near_duplicate_yue")
         seen.append(yue)
     return errors
 
 
-def _validate_pairs(pairs, source_rows, source_type, config, client, system_config, trace, run_dir,
-                    corpus_id, topic, attempt):
-    seed_keys = {normalize(row["yue"]) for row in source_rows} if source_type == "synthetic" else set()
+def _string_list(value, field, pair_id):
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ValueError(f"{pair_id}: {field} must be a list of strings")
+    return value
+
+
+def _validation_result(result, pair_id):
+    if not isinstance(result, dict):
+        raise ValueError(f"{pair_id}: validation result must be an object")
+    scores = result.get("scores")
+    if not isinstance(scores, dict):
+        raise ValueError(f"{pair_id}: scores must be an object")
+    for dimension in DIMENSIONS:
+        value = scores.get(dimension)
+        if type(value) is not int or not 1 <= value <= 5:
+            raise ValueError(f"{pair_id}: {dimension} must be an integer from 1 to 5")
+    critical = _string_list(result.get("critical_errors", []), "critical_errors", pair_id)
+    unknown = set(critical) - CRITICAL_ERROR_TYPES
+    if unknown:
+        raise ValueError(f"{pair_id}: unknown critical_errors: {sorted(unknown)}")
+    source_issues = _string_list(result.get("source_issues", []), "source_issues", pair_id)
+    translation_issues = _string_list(
+        result.get("translation_issues", []), "translation_issues", pair_id,
+    )
+    return scores, critical, source_issues, translation_issues
+
+
+def _validate_pairs(pairs, seeds, config, client, system_config, trace, run_dir,
+                    topic, attempt, excluded_yue=()):
+    seed_keys = {normalize(row["yue"]) for row in seeds}
     rule_errors = _rule_errors(
-        pairs, seed_keys, config.near_duplicate_threshold,
-        check_duplicates=source_type == "synthetic",
+        pairs, seed_keys, config.near_duplicate_threshold, excluded_yue,
     )
     complete = [pair for pair in pairs if pair["yue"].strip() and pair["cmn"].strip()]
     results = {}
     response = None
     if complete:
         items = [{"id": pair["pair_id"], "yue": pair["yue"], "cmn": pair["cmn"]} for pair in complete]
-        prompt = render_prompt("validation_v1.md", topic=topic, items=json.dumps(items, ensure_ascii=False))
+        prompt = render_prompt("validation_v2.md", topic=topic, items=json.dumps(items, ensure_ascii=False))
         response = client.complete(
             [{"role": "user", "content": prompt}],
             temperature=system_config.get("validation_temperature", 0),
-            max_tokens=system_config.get("max_tokens", 8000),
+            max_tokens=system_config.get("max_tokens", 9000),
         )
-        parsed = as_list(parse_json(response.content))
         results = index_by_id(
-            parsed,
+            as_list(parse_json(response.content)),
             [pair["pair_id"] for pair in complete],
             "validation response",
         )
 
     for pair in pairs:
         errors = list(rule_errors[pair["pair_id"]])
-        result = results.get(pair["pair_id"])
         if pair["yue"].strip() and pair["cmn"].strip():
-            scores = result.get("scores", {})
+            scores, critical, source_issues, translation_issues = _validation_result(
+                results[pair["pair_id"]], pair["pair_id"],
+            )
             for dimension in DIMENSIONS:
-                if source_type == "real" and dimension in ("cantonese_authenticity", "topic_relevance"):
-                    continue
-                if scores.get(dimension, 0) < config.validation_threshold:
+                if scores[dimension] < config.validation_threshold:
                     errors.append(f"low_{dimension}")
-            issues = result.get("issues", [])
-            if source_type == "synthetic":
-                errors.extend([issues] if isinstance(issues, str) else issues)
+            errors.extend(
+                error if error.startswith("critical_") else f"critical_{error}"
+                for error in critical
+            )
+            errors.extend(f"source_issue:{issue}" for issue in source_issues)
+            errors.extend(f"translation_issue:{issue}" for issue in translation_issues)
+            pair["_source_revision"] = bool(source_issues) or any(
+                error in SOURCE_ERRORS for error in errors
+            )
+        else:
+            pair["_source_revision"] = "missing_yue" in errors
         pair["error_codes"] = ";".join(dict.fromkeys(errors))
         pair["status"] = "accepted" if not errors else "needs_revision"
 
     if response is not None:
         _trace(
-            trace, run_dir, corpus_id, topic, "validation", attempt,
+            trace, run_dir, topic, "validation", attempt,
             {"topic": topic, "pairs": complete}, results, response,
         )
     return pairs
 
 
-def _agent_topic(corpus_id, topic_index, topic, source_rows, config, system_config,
-                 client, trace, run_dir):
-    source_system = system_config.get("label", "agentic_workflow")
-    source_type = config.source_type
-    metadata = {
-        "source_system": source_system,
-        "prompt_version": "agent_v1" if source_type == "synthetic" else "agent_real_v1",
-        "architecture_version": config.architecture_version,
-    }
-    if source_type == "synthetic":
-        generation_prompt = render_prompt(
-            "cantonese_generation_v1.md",
-            topic=topic,
-            seeds=json.dumps([row["yue"] for row in source_rows], ensure_ascii=False),
-            count=config.pairs_per_topic,
-        )
-        response = client.complete(
-            [{"role": "user", "content": generation_prompt}],
-            temperature=system_config.get("temperature", 0.7),
-            max_tokens=system_config.get("max_tokens", 8000),
-        )
-        generated = as_list(parse_json(response.content))
-        yue_items = []
-        for index, item in enumerate(generated):
-            yue = item.get("yue", "") if isinstance(item, dict) else str(item)
-            yue_items.append({"id": f"t{topic_index + 1:02d}-{index + 1:03d}", "yue": yue})
-        _trace(
-            trace, run_dir, corpus_id, topic, "cantonese_generation", 1,
-            {"topic": topic, "seed_ids": [row["id"] for row in source_rows], "count": config.pairs_per_topic},
-            yue_items, response,
-        )
-    else:
-        yue_items = [
-            {"id": f"t{topic_index + 1:02d}-{index + 1:03d}", "yue": row["yue"]}
-            for index, row in enumerate(source_rows)
-        ]
-        _trace(
-            trace, run_dir, corpus_id, topic, "real_source_load", 1,
-            {"topic": topic, "source_count": len(yue_items)}, yue_items,
-        )
-
-    translations, response = _translate_items(yue_items, system_config, client)
-    _trace(
-        trace, run_dir, corpus_id, topic, "translation", 1,
-        {"items": yue_items}, translations, response,
+def _needs_source_revision(pair):
+    return pair.get("_source_revision", False) or any(
+        error in SOURCE_ERRORS for error in pair["error_codes"].split(";") if error
     )
 
-    pairs = []
-    for index, item in enumerate(yue_items):
-        pair = _pair(
-            corpus_id, topic_index, index, topic, source_rows, item["yue"],
-            translations.get(item["id"], ""), source_type=source_type,
-            source_id="" if source_type == "synthetic" else source_rows[index]["id"],
-            model_name=response.model, **metadata,
+
+def _agent_topic(topic_index, topic, seeds, generation_prompt, config, system_config,
+                 client, trace, run_dir):
+    response = client.complete(
+        [{"role": "user", "content": generation_prompt}],
+        temperature=system_config.get("temperature", 0),
+        max_tokens=system_config.get("max_tokens", 9000),
+    )
+    generated = as_list(parse_json(response.content))
+    for item in generated:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("yue"), str)
+            or not isinstance(item.get("cmn"), str)
+        ):
+            raise ValueError("generation response items require string yue and cmn fields")
+    _trace(
+        trace, run_dir, topic, "generation", 1,
+        {"topic": topic, "seed_ids": [row["id"] for row in seeds]},
+        generated, response,
+    )
+    pairs = [
+        _pair(
+            topic_index, index, topic, seeds,
+            item["yue"], item["cmn"], response.model, config,
         )
-        pairs.append(pair)
+        for index, item in enumerate(generated)
+    ]
 
     pairs = _validate_pairs(
-        pairs, source_rows, source_type, config, client, system_config, trace, run_dir,
-        corpus_id, topic, 1,
+        pairs, seeds, config, client, system_config, trace, run_dir, topic, 1,
     )
     for attempt in range(2, config.max_revisions + 2):
         failed = [pair for pair in pairs if pair["status"] != "accepted"]
         if not failed:
             break
+        accepted = [pair for pair in pairs if pair["status"] == "accepted"]
         previous_failed = len(failed)
         revision_items = [
             {key: pair[key] for key in ("pair_id", "yue", "cmn", "error_codes")}
             for pair in failed
         ]
-        accepted_yue = [pair["yue"] for pair in pairs if pair["status"] == "accepted"]
-        revision_name = "revision_v1.md" if source_type == "synthetic" else "translation_revision_v1.md"
-        revision_prompt = render_prompt(
-            revision_name,
+        accepted_yue = [pair["yue"] for pair in accepted]
+        prompt = render_prompt(
+            "revision_v2.md",
             topic=topic,
             items=json.dumps(revision_items, ensure_ascii=False),
             accepted_yue=json.dumps(accepted_yue, ensure_ascii=False),
         )
         response = client.complete(
-            [{"role": "user", "content": revision_prompt}],
-            temperature=system_config.get("revision_temperature", 0.3),
-            max_tokens=system_config.get("max_tokens", 8000),
+            [{"role": "user", "content": prompt}],
+            temperature=system_config.get("revision_temperature", 0),
+            max_tokens=system_config.get("max_tokens", 9000),
         )
         revised = index_by_id(
             as_list(parse_json(response.content)),
@@ -228,21 +228,22 @@ def _agent_topic(corpus_id, topic_index, topic, source_rows, config, system_conf
             "revision response",
         )
         _trace(
-            trace, run_dir, corpus_id, topic, "revision", attempt - 1,
+            trace, run_dir, topic, "revision", attempt - 1,
             {"topic": topic, "pairs": revision_items}, revised, response,
         )
-        for pair in pairs:
-            update = revised.get(pair["pair_id"])
-            if update:
-                if source_type == "synthetic":
-                    pair["yue"] = update.get("yue", pair["yue"])
-                pair["cmn"] = update.get("cmn", pair["cmn"])
-                pair["model_name"] = response.model
-        pairs = _validate_pairs(
-            pairs, source_rows, source_type, config, client, system_config, trace, run_dir,
-            corpus_id, topic, attempt,
+        for pair in failed:
+            update = revised[pair["pair_id"]]
+            if _needs_source_revision(pair):
+                pair["yue"] = update.get("yue", pair["yue"])
+            pair["cmn"] = update.get("cmn", pair["cmn"])
+            pair["model_name"] = response.model
+        failed = _validate_pairs(
+            failed, seeds, config, client, system_config, trace, run_dir,
+            topic, attempt, excluded_yue=accepted_yue,
         )
-        if sum(pair["status"] != "accepted" for pair in pairs) >= previous_failed:
+        by_id = {pair["pair_id"]: pair for pair in accepted + failed}
+        pairs = [by_id[pair["pair_id"]] for pair in pairs]
+        if len(failed) >= previous_failed:
             break
 
     for pair in pairs:
@@ -251,100 +252,28 @@ def _agent_topic(corpus_id, topic_index, topic, source_rows, config, system_conf
     return pairs
 
 
-def _run_real_direct(config, corpus_id, system_config, run_dir, trace, source_groups, client):
-    rows = []
-    for topic_index, topic in enumerate(config.topics):
-        source_rows = source_groups[topic]
-        items = [
-            {"id": f"t{topic_index + 1:02d}-{index + 1:03d}", "yue": row["yue"]}
-            for index, row in enumerate(source_rows)
-        ]
-        translations, response = _translate_items(items, system_config, client)
-        _trace(
-            trace, run_dir, corpus_id, topic, "direct_translation", 1,
-            {"topic": topic, "items": items}, translations, response,
-        )
-        for index, item in enumerate(items):
-            pair = _pair(
-                corpus_id, topic_index, index, topic, source_rows, item["yue"],
-                translations.get(item["id"], ""), source_type="real", source_id=source_rows[index]["id"],
-                source_system=system_config.get("label", "direct"),
-                model_name=response.model,
-                prompt_version="direct_translation_v1",
-                architecture_version=config.architecture_version,
-            )
-            if not pair["cmn"].strip():
-                pair["status"] = "invalid"
-                pair["error_codes"] = "missing_cmn"
-            rows.append(pair)
-    return rows
-
-
-def run_direct(config, corpus_id, system_config, run_dir, trace, source_groups, client=None):
-    client = client or ChatClient.from_mapping(system_config)
-    if config.source_type == "real":
-        return _run_real_direct(
-            config, corpus_id, system_config, run_dir, trace, source_groups, client,
-        )
-    rows = []
-    for topic_index, topic in enumerate(config.topics):
-        source_rows = source_groups[topic]
-        prompt = render_prompt(
-            "direct_generation_v1.md",
-            topic=topic,
-            seeds=json.dumps([row["yue"] for row in source_rows], ensure_ascii=False),
-            count=config.pairs_per_topic,
-        )
-        response = client.complete(
-            [{"role": "user", "content": prompt}],
-            temperature=system_config.get("temperature", 0.7),
-            max_tokens=system_config.get("max_tokens", 8000),
-        )
-        generated = as_list(parse_json(response.content))
-        _trace(
-            trace, run_dir, corpus_id, topic, "direct_generation", 1,
-            {"topic": topic, "seed_ids": [row["id"] for row in source_rows], "count": config.pairs_per_topic},
-            generated, response,
-        )
-        for index, item in enumerate(generated):
-            yue = item.get("yue", "") if isinstance(item, dict) else str(item)
-            cmn = item.get("cmn", "") if isinstance(item, dict) else ""
-            pair = _pair(
-                corpus_id, topic_index, index, topic, source_rows, yue, cmn,
-                source_type="synthetic", source_id="",
-                source_system=system_config.get("label", "direct"),
-                model_name=response.model,
-                prompt_version="direct_generation_v1",
-                architecture_version=config.architecture_version,
-            )
-            if not yue.strip() or not cmn.strip():
-                pair["status"] = "invalid"
-                pair["error_codes"] = "missing_yue_or_cmn"
-            rows.append(pair)
-    return rows
-
-
-def run_agent(config, corpus_id, system_config, run_dir, trace, source_groups, client=None):
-    client = client or ChatClient.from_mapping(system_config)
+def run_agent(config, run_dir, trace, seed_groups, client=None):
+    client = client or ChatClient.from_mapping(config.model)
+    generation_prompts = json.loads(config.generation_prompts.read_text(encoding="utf-8"))
+    missing = set(config.topics) - set(generation_prompts)
+    if missing:
+        raise ValueError(f"generation prompts missing topics: {sorted(missing)}")
     rows = []
     for topic_index, topic in enumerate(config.topics):
         rows.extend(_agent_topic(
-            corpus_id, topic_index, topic, source_groups[topic], config,
-            system_config, client, trace, run_dir,
+            topic_index, topic, seed_groups[topic], generation_prompts[topic],
+            config, config.model, client, trace, run_dir,
         ))
     return rows
 
 
-def write_outputs(run_dir, corpus_id, rows):
-    raw_path = run_dir / f"raw_corpus_{corpus_id}.csv"
-    final_path = run_dir / f"corpus_{corpus_id}.csv"
+def write_outputs(run_dir, rows):
+    final_path = run_dir / "corpus_c.csv"
     accepted = [row for row in rows if row["status"] == "accepted"]
-    write_csv(raw_path, rows)
     write_csv(final_path, accepted)
     return {
-        "corpus_id": corpus_id,
-        "raw_path": str(raw_path.relative_to(run_dir)),
-        "corpus_path": str(final_path.relative_to(run_dir)),
-        "raw_rows": len(rows),
+        "corpus_id": "c",
+        "corpus_path": final_path.name,
+        "generated_rows": len(rows),
         "final_rows": len(accepted),
     }

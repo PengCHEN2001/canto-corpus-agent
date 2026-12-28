@@ -1,14 +1,13 @@
 import json
-from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from agentic_workflow.common import read_records
 from agentic_workflow.config import ExperimentConfig
-from agentic_workflow.common import load_grouped_csv, read_records
 from agentic_workflow.llm import LLMResponse
 from agentic_workflow.schemas import TraceWriter, read_pairs
-from agentic_workflow.workflow import run_agent, run_direct, write_outputs
+from agentic_workflow.workflow import run_agent, write_outputs
 
 
 class FakeClient:
@@ -32,6 +31,16 @@ def scores(value=5):
     }
 
 
+def validation(pair_id, *, score_values=None, critical=None, source=None, translation=None):
+    return {
+        "id": pair_id,
+        "scores": score_values or scores(),
+        "critical_errors": critical or [],
+        "source_issues": source or [],
+        "translation_issues": translation or [],
+    }
+
+
 class WorkflowTest(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
@@ -39,139 +48,131 @@ class WorkflowTest(unittest.TestCase):
         self.run_dir = Path(temporary.name)
         self.trace = TraceWriter(self.run_dir / "records.jsonl")
         self.seeds = {"购物": [{"id": "0", "yue": "呢个几多钱？"}]}
+        self.generation_prompts = self.run_dir / "generation_prompts.json"
+        self.generation_prompts.write_text(
+            json.dumps({"购物": "baseline generation prompt"}, ensure_ascii=False),
+            encoding="utf-8",
+        )
         self.config = ExperimentConfig(
             seed_corpus=Path("unused.csv"),
+            generation_prompts=self.generation_prompts,
             topics=("购物",),
-            pairs_per_topic=2,
-            max_revisions=2,
+            max_revisions=1,
             validation_threshold=4,
             near_duplicate_threshold=0.92,
-            systems={},
-            evaluation={},
+            model={},
         )
-        self.system = {
-            "label": "test",
-            "model": "fake-model",
-            "temperature": 0.7,
-            "max_tokens": 1000,
-        }
 
-    def test_direct_generation_writes_raw_and_valid_outputs(self):
-        client = FakeClient([[
-            {"yue": "你食飯未？", "cmn": "你吃饭了吗？"},
-            {"yue": "唔該!", "cmn": ""},
-        ]])
-        rows = run_direct(
-            self.config, "a", self.system, self.run_dir, self.trace, self.seeds, client,
-        )
-        result = write_outputs(self.run_dir, "a", rows)
-        self.assertEqual(result["raw_rows"], 2)
-        self.assertEqual(result["final_rows"], 1)
-        self.assertEqual(read_pairs(self.run_dir / result["corpus_path"])[0]["pair_id"], "A-t01-001")
-        self.assertEqual(len(client.calls), 1)
-
-    def test_agent_revises_only_failed_pairs_and_revalidates(self):
+    def test_joint_generation_revises_translation_without_changing_source(self):
         client = FakeClient([
-            ["你食飯未？", "呢个几多钱？"],
-            [
-                {"id": "t01-001", "cmn": "你吃饭了吗？"},
-                {"id": "t01-002", "cmn": "这个多少钱？"},
-            ],
-            [
-                {"id": "C-t01-001", "scores": scores(), "issues": []},
-                {"id": "C-t01-002", "scores": {**scores(), "semantic_adequacy": 2}, "issues": ["语义不完整"]},
-            ],
-            [{"id": "C-t01-002", "yue": "呢个几多钱啊？", "cmn": "这个多少钱啊？"}],
-            [
-                {"id": "C-t01-001", "scores": scores(), "issues": []},
-                {"id": "C-t01-002", "scores": scores(), "issues": []},
-            ],
+            [{"yue": "今日买咗三个。", "cmn": "今天买了两个。"}],
+            [validation(
+                "C-t01-001",
+                score_values={**scores(), "semantic_adequacy": 2},
+                critical=["number_time"],
+                translation=["数字不一致"],
+            )],
+            [{"id": "C-t01-001", "yue": "错误改写", "cmn": "今天买了三个。"}],
+            [validation("C-t01-001")],
         ])
-        rows = run_agent(
-            self.config, "c", self.system, self.run_dir, self.trace, self.seeds, client,
-        )
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        self.assertEqual(rows[0]["yue"], "今日买咗三个。")
+        self.assertEqual(rows[0]["cmn"], "今天买了三个。")
+        self.assertEqual(rows[0]["status"], "accepted")
+        self.assertEqual(len(client.calls), 4)
+        self.assertEqual(client.calls[0][0][0]["content"], "baseline generation prompt")
+
+    def test_source_issue_allows_yue_revision_even_with_high_scores(self):
+        client = FakeClient([
+            [{"yue": "这个多少钱？", "cmn": "这个多少钱？"}],
+            [validation("C-t01-001", source=["粤语源句普通话化"])],
+            [{"id": "C-t01-001", "yue": "呢个几多钱啊？", "cmn": "这个多少钱啊？"}],
+            [validation("C-t01-001")],
+        ])
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        self.assertEqual(rows[0]["yue"], "呢个几多钱啊？")
+        self.assertEqual(rows[0]["status"], "accepted")
+
+    def test_validator_rejects_non_integer_scores(self):
+        client = FakeClient([
+            [{"yue": "你食飯未？", "cmn": "你吃饭了吗？"}],
+            [validation("C-t01-001", score_values={**scores(), "semantic_adequacy": "5"})],
+        ])
+        with self.assertRaises(ValueError):
+            run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+
+    def test_validator_rejects_nan_scores(self):
+        client = FakeClient([
+            [{"yue": "你食飯未？", "cmn": "你吃饭了吗？"}],
+            [validation("C-t01-001", score_values={**scores(), "semantic_adequacy": float("nan")})],
+        ])
+        with self.assertRaises(ValueError):
+            run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+
+    def test_revision_revalidates_only_failed_pairs(self):
+        client = FakeClient([
+            [
+                {"yue": "你食飯未？", "cmn": "你吃饭了吗？"},
+                {"yue": "今日买咗三个。", "cmn": "今天买了两个。"},
+            ],
+            [
+                validation("C-t01-001"),
+                validation(
+                    "C-t01-002",
+                    score_values={**scores(), "semantic_adequacy": 2},
+                    critical=["number_time"],
+                    translation=["数字不一致"],
+                ),
+            ],
+            [{"id": "C-t01-002", "yue": "今日买咗三个。", "cmn": "今天买了三个。"}],
+            [validation("C-t01-002")],
+        ])
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
         self.assertEqual([row["status"] for row in rows], ["accepted", "accepted"])
-        self.assertEqual(rows[1]["yue"], "呢个几多钱啊？")
-        self.assertEqual(len(client.calls), 5)
+        validation_prompts = [
+            call[0][0]["content"] for call in client.calls
+            if "检查以下粤语—中文句子对" in call[0][0]["content"]
+        ]
+        second_items = json.loads(validation_prompts[1].split("句子对：\n", 1)[1].split("\n\n", 1)[0])
+        self.assertEqual([item["id"] for item in second_items], ["C-t01-002"])
+
+    def test_rejected_pair_is_not_topped_up(self):
+        client = FakeClient([
+            [{"yue": "你食飯未？", "cmn": "你吃饭了吗？"}],
+            [validation(
+                "C-t01-001",
+                score_values={**scores(), "semantic_adequacy": 1},
+                critical=["negation"],
+                translation=["否定错误"],
+            )],
+            [{"id": "C-t01-001", "yue": "你食飯未？", "cmn": "你没吃饭吗？"}],
+            [validation(
+                "C-t01-001",
+                score_values={**scores(), "semantic_adequacy": 1},
+                critical=["negation"],
+                translation=["否定仍错误"],
+            )],
+        ])
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        self.assertEqual(rows[0]["status"], "rejected")
+        self.assertEqual(len(client.calls), 4)
         stages = [record["stage"] for record in read_records(self.run_dir / "records.jsonl")
                   if record["record_type"] == "trace"]
-        self.assertEqual(stages, [
-            "cantonese_generation", "translation", "validation", "revision", "validation",
-        ])
+        self.assertEqual(stages.count("generation"), 1)
 
-    def test_real_direct_translation_keeps_source_and_id(self):
-        source_path = self.run_dir / "real.csv"
-        source_path.write_text("id,yue,topic\nr1,你食飯未？,购物\n", encoding="utf-8")
-        source_groups = load_grouped_csv(source_path, "topic")
-        config = replace(self.config, source_type="real")
-        client = FakeClient([[{"id": "t01-001", "cmn": "你吃饭了吗？"}]])
-        rows = run_direct(
-            config, "a", self.system, self.run_dir, self.trace, source_groups, client,
-        )
-        self.assertEqual(rows[0]["source_type"], "real")
-        self.assertEqual(rows[0]["source_id"], "r1")
-        self.assertEqual(rows[0]["seed_ids"], "")
-        self.assertEqual(rows[0]["yue"], "你食飯未？")
-        self.assertEqual(rows[0]["cmn"], "你吃饭了吗？")
-        self.assertEqual(len(client.calls), 1)
-
-    def test_real_direct_uses_internal_ids_when_source_ids_repeat(self):
-        config = replace(self.config, source_type="real")
-        source_groups = {
-            "购物": [
-                {"id": "same", "yue": "第一句"},
-                {"id": "same", "yue": "第二句"},
-            ],
-        }
-        client = FakeClient([[
-            {"id": "t01-001", "cmn": "第一个译文"},
-            {"id": "t01-002", "cmn": "第二个译文"},
-        ]])
-        rows = run_direct(
-            config, "a", self.system, self.run_dir, self.trace, source_groups, client,
-        )
-        self.assertEqual([row["source_id"] for row in rows], ["same", "same"])
-        self.assertEqual([row["cmn"] for row in rows], ["第一个译文", "第二个译文"])
-
-    def test_real_agent_revision_changes_only_chinese(self):
-        config = replace(self.config, source_type="real")
-        source_groups = {"购物": [{"id": "r1", "yue": "你食飯未？"}]}
-        client = FakeClient([
-            [{"id": "t01-001", "cmn": "你吃饭了吗？"}],
-            [{"id": "C-t01-001", "scores": {**scores(), "semantic_adequacy": 2}, "issues": ["语义不完整"]}],
-            [{"id": "C-t01-001", "yue": "错误改写", "cmn": "你已经吃饭了吗？"}],
-            [{"id": "C-t01-001", "scores": scores(), "issues": []}],
-        ])
-        rows = run_agent(
-            config, "c", self.system, self.run_dir, self.trace, source_groups, client,
-        )
-        self.assertEqual(rows[0]["yue"], "你食飯未？")
-        self.assertEqual(rows[0]["cmn"], "你已经吃饭了吗？")
-        self.assertEqual(rows[0]["source_id"], "r1")
-        self.assertEqual(rows[0]["status"], "accepted")
-        stages = [record["stage"] for record in read_records(self.run_dir / "records.jsonl")
-                  if record["record_type"] == "trace"]
-        self.assertEqual(stages, [
-            "real_source_load", "translation", "validation", "revision", "validation",
-        ])
-
-    def test_real_agent_does_not_revise_source_only_scores(self):
-        config = replace(self.config, source_type="real")
-        source_groups = {"购物": [{"id": "r1", "yue": "你食飯未？"}]}
-        validation_scores = {
-            **scores(),
-            "cantonese_authenticity": 1,
-            "topic_relevance": 1,
-        }
-        client = FakeClient([
-            [{"id": "t01-001", "cmn": "你吃饭了吗？"}],
-            [{"id": "C-t01-001", "scores": validation_scores, "issues": ["粤语源句不自然"]}],
-        ])
-        rows = run_agent(
-            config, "c", self.system, self.run_dir, self.trace, source_groups, client,
-        )
-        self.assertEqual(rows[0]["status"], "accepted")
-        self.assertEqual(len(client.calls), 2)
+    def test_write_outputs_uses_only_corpus_c(self):
+        rows = [{
+            "pair_id": "C-t01-001", "topic": "购物", "seed_ids": "0",
+            "yue": "你食飯未？", "cmn": "你吃饭了吗？", "model_name": "fake",
+            "prompt_version": "agent_v2", "architecture_version": "v2",
+            "status": "accepted", "error_codes": "",
+        }]
+        result = write_outputs(self.run_dir, rows)
+        self.assertEqual(result["corpus_path"], "corpus_c.csv")
+        self.assertEqual(result["generated_rows"], 1)
+        self.assertEqual(result["final_rows"], 1)
+        self.assertFalse((self.run_dir / "raw_corpus_c.csv").exists())
+        self.assertEqual(read_pairs(self.run_dir / result["corpus_path"])[0]["pair_id"], "C-t01-001")
 
 
 if __name__ == "__main__":

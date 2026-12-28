@@ -1,57 +1,17 @@
 {
   "seed_corpus": "evaluation/inputs/generation/seed_corpus.csv",
-  "source_type": "synthetic",
-  "real_corpus": null,
+  "generation_prompts": "evaluation/inputs/generation/prompts.json",
   "topics": ["购物", "出行", "就餐"],
-  "pairs_per_topic": 50,
   "max_revisions": 2,
   "validation_threshold": 4,
   "near_duplicate_threshold": 0.92,
-  "systems": {
-    "a": {
-      "system": "direct",
-      "label": "gpt5_direct",
-      "model": "gpt-5",
-      "base_url": "https://api.openai.com/v1",
-      "api_key_env": "OPENAI_API_KEY",
-      "temperature": 0.7,
-      "max_tokens": 8000,
-      "timeout": 300
-    },
-    "b": {
-      "system": "direct",
-      "label": "qwen3_direct",
-      "model": "qwen3",
-      "base_url": "http://127.0.0.1:18080/v1",
-      "temperature": 0.7,
-      "max_tokens": 8000,
-      "timeout": 300
-    },
-    "c": {
-      "system": "agent",
-      "label": "agentic_workflow",
-      "model": "gpt-5",
-      "base_url": "https://api.openai.com/v1",
-      "api_key_env": "OPENAI_API_KEY",
-      "temperature": 0.7,
-      "translation_temperature": 0,
-      "validation_temperature": 0,
-      "revision_temperature": 0.3,
-      "max_tokens": 8000,
-      "timeout": 300
-    }
-  },
-  "evaluation": {
-    "sample_size": 100,
-    "seed": 42,
-    "batch_size": 5,
-    "classifier_batch_size": 20,
-    "judge": {
-      "model": "independent-judge",
-      "base_url": "http://127.0.0.1:11434/v1",
-      "temperature": 0,
-      "max_tokens": 4000,
-      "timeout": 300
-    }
+  "model": {
+    "model": "mlx-community/Qwen3-8B-4bit",
+    "base_url": "http://127.0.0.1:18080/v1",
+    "temperature": 0,
+    "validation_temperature": 0,
+    "revision_temperature": 0,
+    "max_tokens": 9000,
+    "timeout": 1800
   }
 }

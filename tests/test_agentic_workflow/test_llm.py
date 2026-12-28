@@ -1,6 +1,6 @@
 import unittest
 
-from agentic_workflow.common import get_record, index_by_id
+from agentic_workflow.common import index_by_id
 from agentic_workflow.llm import as_list, parse_json
 
 
@@ -19,13 +19,6 @@ class LLMHelperTest(unittest.TestCase):
     def test_index_by_id_rejects_missing_ids(self):
         with self.assertRaises(ValueError):
             index_by_id([{"id": "a"}], ["a", "b"])
-
-    def test_get_record_returns_latest_matching_record(self):
-        records = [
-            {"record_type": "comparison", "status": "pending"},
-            {"record_type": "comparison", "status": "completed"},
-        ]
-        self.assertEqual(get_record(records, "comparison")["status"], "completed")
 
 
 if __name__ == "__main__":
