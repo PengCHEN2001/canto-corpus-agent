@@ -4,6 +4,7 @@ from .common import load_grouped_csv
 from .config import ExperimentConfig, create_run_dir, initialize_records, write_artefact_index
 from .llm import ChatClient
 from .schemas import TraceWriter
+from .translation.cli import register_commands
 from .workflow import run_agent, write_outputs
 
 
@@ -28,8 +29,12 @@ def main():
     run_parser.add_argument("--config", required=True, help="experiment JSON config")
     run_parser.add_argument("--output-dir", help="new run directory")
     run_parser.set_defaults(func=run_command)
+    register_commands(subparsers)
     args = parser.parse_args()
-    args.func(args)
+    try:
+        args.func(args)
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"Agent failed: {exc}\n")
 
 
 if __name__ == "__main__":
