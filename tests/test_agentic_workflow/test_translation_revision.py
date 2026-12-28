@@ -9,11 +9,12 @@ from unittest.mock import patch
 from agentic_workflow.common import read_records
 from agentic_workflow.llm import LLMResponse
 from agentic_workflow.translation.cli import translate_command
-from agentic_workflow.translation.dictionary import load_dictionary_lookup
+from agentic_workflow.translation import revision
 from agentic_workflow.translation.input import prepare_translation_input
 from agentic_workflow.translation.review import run_translation_review
 from agentic_workflow.translation.revision import run_translation_revision
 from agentic_workflow.translation.workflow import TranslationSettings, run_initial_translation
+from dictionary.tools import LOOKUP_TERMS_TOOL, MAX_TERMS, get_dictionary
 
 
 def error(category="意思错误", terms=None):
@@ -35,9 +36,9 @@ class TranslationRevisionTest(unittest.TestCase):
         self.root = Path(temporary.name)
         self.settings = TranslationSettings.from_dict({"model": {"model": "fake"}})
 
-    def prepare_reviewed(self, errors=None):
+    def prepare_reviewed(self, errors=None, *, name="run"):
         run_dir, rows = prepare_translation_input(sentences=[{"id": "a", "yue": "聽日幾號啊？"}],
-                                                  output_dir=self.root / "run")
+                                                  output_dir=self.root / name)
         run_initial_translation(rows, self.settings, run_dir, SimpleNamespace(complete=lambda *a, **k:
             response({"translations": [{"id": "a", "prediction": "今天几号啊？"}]})))
         run_translation_review(self.settings, run_dir, SimpleNamespace(complete=lambda *a, **k:
@@ -71,17 +72,27 @@ class TranslationRevisionTest(unittest.TestCase):
 
     def test_only_requested_terms_are_queried_and_passed_to_revision(self):
         run_dir = self.prepare_reviewed([error(terms=["聽日", "聽日"])])
-        lookups, seen = [], []
-        def lookup(**kwargs):
-            lookups.append(kwargs)
-            return {"definition": "明天", "example": "聽日見"}
-        run_translation_revision(self.settings, run_dir, self.candidate_client(seen=seen), dictionary_lookup=lookup)
-        self.assertEqual(lookups, [{"term": "聽日", "yue": "聽日幾號啊？"}])
+        data_path = self.root / "dictionary.jsonl"
+        data_path.write_text(json.dumps({
+            "entry_id": "fixture:1", "source": "fixture", "term": "聽日", "variants": [],
+            "senses": [{"definition_en": "tomorrow"}],
+        }), encoding="utf-8")
+        get_dictionary.cache_clear()
+        self.addCleanup(get_dictionary.cache_clear)
+        seen = []
+        with (
+            patch("dictionary.engine.DEFAULT_ENTRIES", data_path),
+            patch.object(revision, "lookup_terms", wraps=revision.lookup_terms) as lookup,
+        ):
+            run_translation_revision(self.settings, run_dir, self.candidate_client(seen=seen))
+        lookup.assert_called_once_with(terms=["聽日"])
         result = seen[0][0]["dictionary_results"][0]
-        self.assertEqual(result["status"], "found")
-        self.assertEqual(result["entries"]["definition"], "明天")
+        self.assertEqual(result, {"term": "聽日", "status": "found", "entries": [
+            {"term": "聽日", "source": "fixture", "senses": [{"definition_en": "tomorrow"}]},
+        ]})
         trace = read_records(run_dir / "records.jsonl")
         self.assertTrue(any(r.get("stage") == "dictionary_lookup" and r["status"] == "found" for r in trace))
+        self.assertTrue(any(r.get("dictionary_tool") == LOOKUP_TERMS_TOOL for r in trace))
 
     def test_no_terms_does_not_call_tool(self):
         run_dir = self.prepare_reviewed()
@@ -89,17 +100,32 @@ class TranslationRevisionTest(unittest.TestCase):
                                  dictionary_lookup=lambda **k: self.fail("unexpected lookup"))
 
     def test_unavailable_failed_and_not_found_lookup_do_not_block_revision(self):
-        from agentic_workflow.translation.dictionary import lookup_dictionary
         issues = [error(terms=["聽日"])]
-        self.assertEqual(lookup_dictionary(issues, "聽日")[0]["status"], "unavailable")
-        self.assertEqual(lookup_dictionary(issues, "聽日", lambda **k: [])[0]["status"], "not_found")
+        def unavailable(**kwargs):
+            return {"error": {"code": "dictionary_unavailable", "message": "Data missing"}}
         def failed(**kwargs):
             raise TimeoutError("offline")
-        run_dir = self.prepare_reviewed(issues)
-        seen = []
-        summary = run_translation_revision(self.settings, run_dir, self.candidate_client(seen=seen), dictionary_lookup=failed)
-        self.assertEqual(seen[0][0]["dictionary_results"][0]["status"], "failed")
-        self.assertEqual(summary["status"], "completed")
+        def not_found(*, terms):
+            return {"results": [{"query": term, "found": False, "entries": []} for term in terms]}
+        for status, lookup in (("unavailable", unavailable), ("failed", failed), ("not_found", not_found)):
+            with self.subTest(status=status):
+                run_dir = self.prepare_reviewed(issues, name=status)
+                seen = []
+                summary = run_translation_revision(self.settings, run_dir, self.candidate_client(seen=seen), dictionary_lookup=lookup)
+                self.assertEqual(seen[0][0]["dictionary_results"][0]["status"], status)
+                self.assertEqual(summary["status"], "completed")
+
+    def test_dictionary_batches_respect_term_limit_and_preserve_truncation(self):
+        terms = [str(i) for i in range(MAX_TERMS + 1)]
+        batches = []
+        def lookup(*, terms):
+            batches.append(terms)
+            return {"results": [{"query": term, "found": True, "entries": [{"term": term}], "truncated": True}
+                                for term in terms]}
+        results = revision._dictionary_results([error(terms=terms), error(terms=terms[-1:])], lookup)
+        self.assertEqual(batches, [terms[:MAX_TERMS], terms[MAX_TERMS:]])
+        self.assertEqual([result["term"] for result in results], terms)
+        self.assertTrue(all(result["truncated"] for result in results))
 
     def test_unchanged_response_is_rechecked_and_second_round_can_repair_it(self):
         run_dir = self.prepare_reviewed()
@@ -119,8 +145,10 @@ class TranslationRevisionTest(unittest.TestCase):
     def test_remaining_or_new_errors_stop_after_two_rounds_and_retain_original(self):
         run_dir = self.prepare_reviewed()
         seen = []
-        summary = run_translation_revision(self.settings, run_dir,
-            self.candidate_client(feedback=[error("信息遗漏或添加", ["聽日"])], seen=seen))
+        summary = run_translation_revision(
+            self.settings, run_dir, self.candidate_client(feedback=[error("信息遗漏或添加", ["聽日"])], seen=seen),
+            dictionary_lookup=lambda *, terms: {"results": [{"query": term, "found": False, "entries": []} for term in terms]},
+        )
         self.assertEqual(len(seen), 4)
         self.assertEqual(summary["unresolved_ids"], ["a"])
         self.assertEqual(self.predictions(run_dir)["a"], "今天几号啊？")
@@ -144,13 +172,10 @@ class TranslationRevisionTest(unittest.TestCase):
         self.assertEqual(summary["calls"], 0)
         self.assertEqual(summary["unresolved_ids"], ["a"])
 
-    def test_dictionary_plugin_loader_and_round_limit(self):
-        self.assertIsNone(load_dictionary_lookup(None))
-        with patch("agentic_workflow.translation.dictionary.import_module", return_value=SimpleNamespace(lookup=lambda **k: [])):
-            self.assertTrue(callable(load_dictionary_lookup("example:lookup")))
-        for spec in ("missing", "example:", ":lookup"):
-            with self.assertRaises(ValueError):
-                load_dictionary_lookup(spec)
+    def test_legacy_plugin_config_and_round_limit(self):
+        TranslationSettings.from_dict({"model": {"model": "fake"}, "dictionary_lookup": None})
+        with self.assertRaisesRegex(ValueError, "Remove dictionary_lookup"):
+            TranslationSettings.from_dict({"model": {"model": "fake"}, "dictionary_lookup": "example:lookup"})
         with self.assertRaises(ValueError):
             TranslationSettings.from_dict({"model": {"model": "fake"}, "max_revisions": 3})
 
