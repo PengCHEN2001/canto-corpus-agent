@@ -75,6 +75,10 @@ class ExperimentConfig:
     model: dict
     scenario_plans: dict = field(default_factory=dict)
     architecture_version: str = "v2"
+    auto_plan_scenarios: bool = False
+    target_pairs: int = 50
+    generation_batch_size: int = 10
+    max_topup_rounds: int = 2
 
     @classmethod
     def from_dict(cls, payload):
@@ -89,6 +93,19 @@ class ExperimentConfig:
         topics = tuple(payload.get("topics") or _topics(seed_corpus))
         scenario_plans = payload.get("scenario_plans", {})
         _validate_scenario_plans(scenario_plans, topics)
+        auto_plan = payload.get("auto_plan_scenarios", False)
+        target = payload.get("target_pairs", 50)
+        batch_size = payload.get("generation_batch_size", 10)
+        topup_rounds = payload.get("max_topup_rounds", 2)
+        if type(auto_plan) is not bool:
+            raise ValueError("auto_plan_scenarios must be a boolean")
+        for name, value in (("target_pairs", target), ("generation_batch_size", batch_size)):
+            if type(value) is not int or value < 1:
+                raise ValueError(f"{name} must be a positive integer")
+        if type(topup_rounds) is not int or not 0 <= topup_rounds <= 2:
+            raise ValueError("max_topup_rounds must be an integer from 0 to 2")
+        if not auto_plan and target != 50:
+            raise ValueError("custom target_pairs requires auto_plan_scenarios")
         return cls(
             seed_corpus=seed_corpus,
             generation_prompts=generation_prompts,
@@ -99,6 +116,10 @@ class ExperimentConfig:
             model=payload["model"],
             scenario_plans=scenario_plans,
             architecture_version=payload.get("architecture_version", "v2"),
+            auto_plan_scenarios=auto_plan,
+            target_pairs=target,
+            generation_batch_size=batch_size,
+            max_topup_rounds=topup_rounds,
         )
 
     @classmethod
@@ -116,6 +137,10 @@ class ExperimentConfig:
             "model": self.model,
             "scenario_plans": self.scenario_plans,
             "architecture_version": self.architecture_version,
+            "auto_plan_scenarios": self.auto_plan_scenarios,
+            "target_pairs": self.target_pairs,
+            "generation_batch_size": self.generation_batch_size,
+            "max_topup_rounds": self.max_topup_rounds,
         }
 
 

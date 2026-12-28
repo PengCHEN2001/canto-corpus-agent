@@ -16,7 +16,7 @@ def run_command(args):
     trace = TraceWriter(run_dir / "records.jsonl")
     client = ChatClient.from_mapping(config.model)
     rows = run_agent(config, run_dir, trace, seed_groups, client)
-    result = write_outputs(run_dir, rows)
+    result = write_outputs(run_dir, rows, planned=config.auto_plan_scenarios)
     write_artefact_index(config, run_dir, result)
     print(f"c: {result['generated_rows']} generated rows, {result['final_rows']} final rows")
     print(run_dir)

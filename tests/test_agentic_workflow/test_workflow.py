@@ -192,6 +192,62 @@ class WorkflowTest(unittest.TestCase):
         self.assertFalse((self.run_dir / "raw_corpus_c.csv").exists())
         self.assertEqual(read_pairs(self.run_dir / result["corpus_path"])[0]["pair_id"], "C-t01-001")
 
+    def test_planned_generation_splits_quotas_and_checks_duplicates_across_batches(self):
+        self.config.auto_plan_scenarios = True
+        self.config.target_pairs = 3
+        self.config.generation_batch_size = 1
+        self.config.max_revisions = 0
+        self.config.max_topup_rounds = 0
+        first = {"yue": "我想用現金畀錢。", "cmn": "我想付现金。"}
+        client = FakeClient([
+            [{"scenario": "付款", "count": 2}, {"scenario": "退貨", "count": 1}],
+            "not JSON",
+            [first], [validation("C-t01-001")],
+            [first], [validation("C-t01-002")],
+            [{"yue": "冇單可唔可以退貨？", "cmn": "没有小票可以退货吗？"}],
+            [validation("C-t01-003")],
+        ])
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        self.assertEqual([row["subtopic"] for row in rows], ["付款", "付款", "退貨"])
+        self.assertEqual([row["status"] for row in rows], ["accepted", "rejected", "accepted"])
+        self.assertIn("duplicate_yue", rows[1]["error_codes"])
+        calls = read_records(self.run_dir / "records.jsonl")
+        self.assertTrue(any(record.get("raw_response") == "not JSON" and record["error"] for record in calls))
+        write_outputs(self.run_dir, rows, planned=True)
+        self.assertEqual([row["subtopic"] for row in read_pairs(self.run_dir / "agent.csv")], ["付款", "退貨"])
+
+    def test_planned_validation_failure_preserves_generation_but_does_not_export_it(self):
+        self.config.auto_plan_scenarios = True
+        self.config.target_pairs = 1
+        self.config.max_topup_rounds = 0
+        client = FakeClient([
+            [{"scenario": "付款", "count": 1}],
+            [{"yue": "我想用現金畀錢。", "cmn": "我想付现金。"}],
+            [], [],
+        ])
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        self.assertEqual(rows[0]["status"], "rejected")
+        self.assertEqual(rows[0]["error_codes"], "quality_check_failed")
+        self.assertEqual(write_outputs(self.run_dir, rows, planned=True)["final_rows"], 0)
+
+    def test_planned_generation_tops_up_missing_accepted_pairs(self):
+        self.config.auto_plan_scenarios = True
+        self.config.target_pairs = 2
+        self.config.max_revisions = 0
+        self.config.max_topup_rounds = 1
+        client = FakeClient([
+            [{"scenario": "售后", "count": 2}],
+            [{"yue": "坏咗可唔可以退？", "cmn": "坏了能退吗？"},
+             {"yue": "坏咗可唔可以退？", "cmn": "坏了能退吗？"}],
+            [validation("C-t01-001"), validation("C-t01-002")],
+            [{"yue": "有冇保修服务？", "cmn": "有保修服务吗？"}],
+            [validation("C-t01-003")],
+        ])
+        rows = run_agent(self.config, self.run_dir, self.trace, self.seeds, client)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(sum(row["status"] == "accepted" for row in rows), 2)
+        self.assertEqual(write_outputs(self.run_dir, rows, planned=True)["final_rows"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,8 @@ from evaluation.eval_code.judge import DIMENSIONS
 
 from .common import index_by_id, is_near_duplicate, render_prompt
 from .llm import ChatClient, as_list, parse_json
-from .schemas import write_csv
+from .planning import batch_prompt, parse_scenario_plan, scenario_prompt
+from .schemas import PAIR_FIELDS, write_csv
 
 
 SOURCE_ERRORS = {
@@ -26,6 +27,10 @@ CRITICAL_ERROR_TYPES = {
 }
 
 
+class PlannedCallError(ValueError):
+    pass
+
+
 def _trace(trace, run_dir, topic, stage, attempt, inputs, outputs, response=None):
     record = {
         "run_id": run_dir.name,
@@ -43,6 +48,35 @@ def _trace(trace, run_dir, topic, stage, attempt, inputs, outputs, response=None
             "latency_seconds": response.latency_seconds,
         })
     trace.write(record)
+
+
+def _planned_call(trace, topic, stage, client, prompt, parser, *,
+                  temperature, max_tokens, context):
+    """Keep the original response even when the JSON or schema is invalid."""
+    for attempt in (1, 2):
+        response = None
+        request_prompt = prompt
+        if attempt == 2:
+            request_prompt += "\n上次没有返回符合要求的结果。请重新核对数量、字段和 JSON 格式。"
+        try:
+            response = client.complete(
+                [{"role": "user", "content": request_prompt}],
+                temperature=temperature, max_tokens=max_tokens,
+            )
+            result = parser(response.content)
+            error = None
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            result = None
+            error = f"{type(exc).__name__}: {exc}"
+        record = {"topic": topic, "stage": stage, "attempt": attempt, "input": context,
+                  "prompt": request_prompt, "output": result, "error": error}
+        if response is not None:
+            record.update(raw_response=response.content, model=response.model,
+                          usage=response.usage, latency_seconds=response.latency_seconds)
+        trace.write(record)
+        if error is None:
+            return result, response
+    raise PlannedCallError(f"{topic}: {stage} failed after two attempts: {error}")
 
 
 def _pair(topic_index, index, topic, seeds, yue, cmn, model_name, config):
@@ -120,17 +154,30 @@ def _validate_pairs(pairs, seeds, config, client, system_config, trace, run_dir,
     response = None
     if complete:
         items = [{"id": pair["pair_id"], "yue": pair["yue"], "cmn": pair["cmn"]} for pair in complete]
-        prompt = render_prompt("validation_v2.md", topic=topic, items=json.dumps(items, ensure_ascii=False))
-        response = client.complete(
-            [{"role": "user", "content": prompt}],
-            temperature=system_config.get("validation_temperature", 0),
-            max_tokens=system_config.get("max_tokens", 9000),
-        )
-        results = index_by_id(
-            as_list(parse_json(response.content)),
-            [pair["pair_id"] for pair in complete],
-            "validation response",
-        )
+        subtopic = complete[0].get("subtopic")
+        review_topic = f"{topic} / {subtopic}" if subtopic else topic
+        prompt = render_prompt("validation_v2.md", topic=review_topic, items=json.dumps(items, ensure_ascii=False))
+        temperature = system_config.get("validation_temperature", 0)
+        max_tokens = system_config.get("max_tokens", 9000)
+
+        def parse_validation(content):
+            indexed = index_by_id(as_list(parse_json(content)),
+                                  [pair["pair_id"] for pair in complete], "validation response")
+            for pair_id, item in indexed.items():
+                _validation_result(item, pair_id)
+            return indexed
+
+        if subtopic:
+            results, _ = _planned_call(
+                trace, topic, "validation", client, prompt, parse_validation,
+                temperature=temperature, max_tokens=min(max_tokens, 512 + 256 * len(items)),
+                context={"subtopic": subtopic, "round": attempt, "pairs": items},
+            )
+        else:
+            response = client.complete(
+                [{"role": "user", "content": prompt}], temperature=temperature, max_tokens=max_tokens,
+            )
+            results = parse_validation(response.content)
 
     for pair in pairs:
         errors = list(rule_errors[pair["pair_id"]])
@@ -211,9 +258,14 @@ def _agent_topic(topic_index, topic, seeds, generation_prompt, scenario_plan, co
         )
         for index, item in enumerate(generated)
     ]
+    return _review_topic_pairs(pairs, seeds, config, client, system_config, trace, run_dir, topic)
 
+
+def _review_topic_pairs(pairs, seeds, config, client, system_config, trace, run_dir,
+                        topic, previous_accepted=()):
     pairs = _validate_pairs(
         pairs, seeds, config, client, system_config, trace, run_dir, topic, 1,
+        excluded_yue=previous_accepted,
     )
     for attempt in range(2, config.max_revisions + 2):
         failed = [pair for pair in pairs if pair["status"] != "accepted"]
@@ -225,27 +277,44 @@ def _agent_topic(topic_index, topic, seeds, generation_prompt, scenario_plan, co
             {key: pair[key] for key in ("pair_id", "yue", "cmn", "error_codes")}
             for pair in failed
         ]
-        accepted_yue = [pair["yue"] for pair in accepted]
+        accepted_yue = list(previous_accepted) + [pair["yue"] for pair in accepted]
+        subtopic = failed[0].get("subtopic")
         prompt = render_prompt(
             "revision_v2.md",
-            topic=topic,
+            topic=f"{topic} / {subtopic}" if subtopic else topic,
             items=json.dumps(revision_items, ensure_ascii=False),
             accepted_yue=json.dumps(accepted_yue, ensure_ascii=False),
         )
-        response = client.complete(
-            [{"role": "user", "content": prompt}],
-            temperature=system_config.get("revision_temperature", 0),
-            max_tokens=system_config.get("max_tokens", 9000),
-        )
-        revised = index_by_id(
-            as_list(parse_json(response.content)),
-            [pair["pair_id"] for pair in failed],
-            "revision response",
-        )
-        _trace(
-            trace, run_dir, topic, "revision", attempt - 1,
-            {"topic": topic, "pairs": revision_items}, revised, response,
-        )
+        temperature = system_config.get("revision_temperature", 0)
+        max_tokens = system_config.get("max_tokens", 9000)
+
+        def parse_revision(content):
+            items = as_list(parse_json(content))
+            if subtopic:
+                items = [
+                    {**item, "id": item.get("id", item.get("pair_id"))}
+                    for item in items
+                ]
+            indexed = index_by_id(items,
+                                  [pair["pair_id"] for pair in failed], "revision response")
+            if subtopic and any(not isinstance(item.get(key), str)
+                                for item in indexed.values() for key in ("yue", "cmn")):
+                raise ValueError("revision requires string yue and cmn fields")
+            return indexed
+
+        if subtopic:
+            revised, response = _planned_call(
+                trace, topic, "revision", client, prompt, parse_revision,
+                temperature=temperature, max_tokens=min(max_tokens, 512 + 200 * len(failed)),
+                context={"subtopic": subtopic, "round": attempt - 1, "pairs": revision_items},
+            )
+        else:
+            response = client.complete(
+                [{"role": "user", "content": prompt}], temperature=temperature, max_tokens=max_tokens,
+            )
+            revised = parse_revision(response.content)
+            _trace(trace, run_dir, topic, "revision", attempt - 1,
+                   {"topic": topic, "pairs": revision_items}, revised, response)
         for pair in failed:
             update = revised[pair["pair_id"]]
             if _needs_source_revision(pair):
@@ -258,7 +327,8 @@ def _agent_topic(topic_index, topic, seeds, generation_prompt, scenario_plan, co
         )
         by_id = {pair["pair_id"]: pair for pair in accepted + failed}
         pairs = [by_id[pair["pair_id"]] for pair in pairs]
-        if len(failed) >= previous_failed:
+        remaining_failed = sum(pair["status"] != "accepted" for pair in failed) if subtopic else len(failed)
+        if remaining_failed >= previous_failed:
             break
 
     for pair in pairs:
@@ -267,8 +337,91 @@ def _agent_topic(topic_index, topic, seeds, generation_prompt, scenario_plan, co
     return pairs
 
 
+def _generate_planned_topic(topic_index, topic, seeds, config, client, trace, run_dir):
+    model = config.model
+    max_tokens = model.get("max_tokens", 9000)
+    target = config.target_pairs
+    plan, _ = _planned_call(
+        trace, topic, "scenario_plan", client, scenario_prompt(topic, target),
+        lambda content: parse_scenario_plan(content, target),
+        temperature=model.get("temperature", 0), max_tokens=max_tokens,
+        context={"target_pairs": target, "seed_ids": [row["id"] for row in seeds]},
+    )
+    trace.write({"topic": topic, "stage": "scenario_plan_final", "output": plan})
+    rows = []
+    previous_yue = []
+    previous_accepted = []
+    next_index = 0
+    def generate_batch(subtopic, count, round_number):
+        nonlocal next_index
+        context = {"subtopic": subtopic, "requested_pairs": count, "round": round_number}
+        prompt = batch_prompt(topic, subtopic, count, seeds, previous_yue[-12:])
+
+        def parse_batch(content):
+            generated = as_list(parse_json(content))
+            if len(generated) != count:
+                raise ValueError(f"received {len(generated)} pairs; expected {count}")
+            for pair in generated:
+                if not isinstance(pair, dict) or any(
+                    not isinstance(pair.get(field), str) or not pair[field].strip()
+                    for field in ("yue", "cmn")
+                ):
+                    raise ValueError("generation requires nonempty yue and cmn fields")
+            return generated
+
+        try:
+            generated, response = _planned_call(
+                trace, topic, "generation", client, prompt, parse_batch,
+                temperature=model.get("temperature", 0),
+                max_tokens=min(max_tokens, 512 + 160 * count), context=context,
+            )
+        except PlannedCallError:
+            return
+        batch = []
+        for pair in generated:
+            row = _pair(topic_index, next_index, topic, seeds,
+                        pair["yue"], pair["cmn"], response.model, config)
+            next_index += 1
+            batch.append({**row, "subtopic": subtopic, "prompt_version": "agent_planned", "status": "pending"})
+            previous_yue.append(row["yue"])
+        try:
+            reviewed = _review_topic_pairs(batch, seeds, config, client, model, trace, run_dir,
+                                           topic, previous_accepted)
+        except PlannedCallError:
+            for row in batch:
+                if row["status"] != "accepted":
+                    row.update(status="rejected", error_codes="quality_check_failed")
+            reviewed = batch
+        rows.extend(reviewed)
+        previous_accepted.extend(row["yue"] for row in reviewed if row["status"] == "accepted")
+
+    for item in plan:
+        subtopic, quota = item["scenario"], item["count"]
+        start = len(rows)
+        for offset in range(0, quota, config.generation_batch_size):
+            generate_batch(subtopic, min(config.generation_batch_size, quota - offset), 0)
+        for round_number in range(1, config.max_topup_rounds + 1):
+            accepted = sum(row["status"] == "accepted" for row in rows[start:])
+            deficit = quota - accepted
+            if deficit <= 0:
+                break
+            for offset in range(0, deficit, config.generation_batch_size):
+                generate_batch(subtopic, min(config.generation_batch_size, deficit - offset), round_number)
+        scenario_rows = rows[start:]
+        trace.write({"topic": topic, "stage": "scenario_summary", "subtopic": subtopic,
+                     "requested_pairs": quota, "generated_pairs": len(scenario_rows),
+                     "accepted_pairs": sum(row["status"] == "accepted" for row in scenario_rows)})
+    return rows
+
+
 def run_agent(config, run_dir, trace, seed_groups, client=None):
     client = client or ChatClient.from_mapping(config.model)
+    if config.auto_plan_scenarios:
+        return [
+            row
+            for index, topic in enumerate(config.topics)
+            for row in _generate_planned_topic(index, topic, seed_groups[topic], config, client, trace, run_dir)
+        ]
     generation_prompts = json.loads(config.generation_prompts.read_text(encoding="utf-8"))
     missing = set(config.topics) - set(generation_prompts)
     if missing:
@@ -283,10 +436,11 @@ def run_agent(config, run_dir, trace, seed_groups, client=None):
     return rows
 
 
-def write_outputs(run_dir, rows):
+def write_outputs(run_dir, rows, *, planned=False):
     final_path = run_dir / "agent.csv"
     accepted = [row for row in rows if row["status"] == "accepted"]
-    write_csv(final_path, accepted)
+    fields = (*PAIR_FIELDS, "subtopic") if planned else PAIR_FIELDS
+    write_csv(final_path, accepted, fieldnames=fields)
     return {
         "corpus_id": "c",
         "corpus_path": final_path.name,

@@ -28,6 +28,19 @@ python3 -m agentic_workflow.cli run --config agentic_workflow/config.json
 
 Each run creates a new directory under `runs/evaluation/generation/agentic_workflow/` and never overwrites an existing run.
 
+For model-planned generation, set `auto_plan_scenarios` to `true` in the
+generation config. Set `target_pairs` per topic (default 50) and
+`generation_batch_size` (default 10). The model proposes scenarios and quotas
+from each topic and its target count. Python checks the quotas, splits each scenario into
+batches, and checks new pairs against earlier accepted pairs for duplicates.
+This mode uses the model's plan in place of the configured static plan.
+The run records quotas, raw responses, retries, and accepted counts in
+`records.jsonl`, and includes a `subtopic` column in `agent.csv`.
+When a scenario has too few accepted pairs, the workflow requests the deficit
+again, for at most `max_topup_rounds` (default 2). Failed batches and rejected
+pairs may still leave the final export below the requested target. The output
+trace records the actual count for each scenario.
+
 ## Translation input preparation
 
 Pure translation code is in `translation/`, with its own `input.py`, `workflow.py`, `review.py`, `revision.py`, `prompts/`, `cli.py`, and `config.example.json`. It shares the existing model client and logging helpers. It accepts any number of Cantonese sentences without topics or reference translations. Input preparation, first-draft translation, internal review, and revision with comparison review are implemented.
