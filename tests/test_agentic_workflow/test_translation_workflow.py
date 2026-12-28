@@ -151,7 +151,7 @@ class TranslationWorkflowTest(unittest.TestCase):
                 config=str(config_path), batch_size=2, input=None,
                 sentence=["聽日幾號啊？"], output_dir=str(self.root / "command"),
             ))
-        self.assertEqual(summary["translated_rows"], 1)
+        self.assertEqual(summary["nonempty_rows"], 1)
 
 
 if __name__ == "__main__":

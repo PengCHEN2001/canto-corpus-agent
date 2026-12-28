@@ -116,14 +116,14 @@ class TranslationRevisionTest(unittest.TestCase):
                 self.assertEqual(summary["status"], "completed")
 
     def test_dictionary_batches_respect_term_limit_and_preserve_truncation(self):
-        terms = [str(i) for i in range(MAX_TERMS + 1)]
+        terms = [str(i) for i in range(2 * MAX_TERMS + 3)]
         batches = []
         def lookup(*, terms):
             batches.append(terms)
             return {"results": [{"query": term, "found": True, "entries": [{"term": term}], "truncated": True}
                                 for term in terms]}
         results = revision._dictionary_results([error(terms=terms), error(terms=terms[-1:])], lookup)
-        self.assertEqual(batches, [terms[:MAX_TERMS], terms[MAX_TERMS:]])
+        self.assertEqual(batches, [terms[:MAX_TERMS], terms[MAX_TERMS:2 * MAX_TERMS], terms[2 * MAX_TERMS:]])
         self.assertEqual([result["term"] for result in results], terms)
         self.assertTrue(all(result["truncated"] for result in results))
 
