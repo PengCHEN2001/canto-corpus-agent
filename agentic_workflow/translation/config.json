@@ -1,0 +1,14 @@
+{
+  "batch_size": 10,
+  "singleton_retries": 1,
+  "review_batch_size": 10,
+  "review_max_tokens": 6000,
+  "max_revisions": 2,
+  "model": {
+    "model": "qwen3:4b",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "temperature": 0,
+    "max_tokens": 3000,
+    "timeout": 600
+  }
+}

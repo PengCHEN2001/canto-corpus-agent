@@ -126,23 +126,9 @@ python3 -m agentic_workflow.cli revise-translation --run-dir runs/evaluation/tra
 
 Any reported error triggers revision. Before each revision batch, nonempty `lookup_terms` trigger dictionary calls. The revision model receives the source, current translation, all suggestions, and `dictionary_results`. After each revision, the same three-category reviewer checks the candidate against the Cantonese source, with the original translation for comparison. An empty error list selects the candidate. Otherwise the latest candidate and feedback can receive another revision, up to `max_revisions` (default 2; allowed range 0–2). Even an unchanged response is rechecked and may receive a second attempt. Remaining errors after the final check are marked `unresolved`; only candidates with no detected errors replace the selected original draft. This is a model judgment, not a guarantee of accuracy.
 
-The teammate's dictionary implementation is not yet included. The interface accepts a synchronous callable:
+The revision stage uses the built-in [`dictionary.tools.lookup_terms`](../dictionary/README.md) handler. Install `dictionary/requirements.txt` and build the dictionary once if the processed data is not already present. Remove any old `dictionary_lookup: "module:function"` setting; no adapter configuration is needed. Programmatic callers may inject a callable with the same `lookup_terms(terms=[...])` response contract via `run_translation_revision(..., dictionary_lookup=lookup)`.
 
-```python
-def lookup(*, term: str, yue: str):
-    # Query the dictionary, using yue as context if useful.
-    # Return JSON-serializable definitions/examples; None or an empty result
-    # means no matching entry. Set any service timeout inside this adapter.
-    ...
-```
-
-For CLI use, set `dictionary_lookup` in the translation config to the actual adapter's `"module:function"` path. Its default is `null`. Programmatic callers can inject the callable directly:
-
-```python
-run_translation_revision(settings, run_dir, dictionary_lookup=lookup)
-```
-
-Each distinct requested term is queried once per sentence per round. Empty lists make no tool calls. The tool result is passed as supplementary data with status `found`, `not_found`, `unavailable` (no adapter configured), or `failed`. All requested terms and outcomes are logged in `records.jsonl`. A missing or failed tool does not invent definitions or discard the translation; revision continues with the available feedback. A configured adapter that cannot be imported raises an explicit configuration error.
+Each distinct term requested by the reviewer is queried once per sentence per round, in batches of at most 10. Empty lists make no tool calls. The workflow dispatches these requests locally, rather than starting an additional model tool-call loop. The tool declaration and lookup outcomes are logged in `records.jsonl`. The revision model receives `found`, `not_found`, `unavailable` (missing dictionary data or dependencies), or `failed` in `dictionary_results`. Missing data and lookup failures do not block revision; no definitions are invented.
 
 Additional outputs:
 

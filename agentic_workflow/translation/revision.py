@@ -5,18 +5,48 @@ import json
 from pathlib import Path
 import time
 
+from dictionary.tools import LOOKUP_TERMS_TOOL, MAX_TERMS, lookup_terms
 from evaluation.eval_code.common import indexed, read_csv
 
 from ..common import append_jsonl, read_records
 from ..llm import ChatClient, parse_json
 from ..schemas import TraceWriter
-from .dictionary import load_dictionary_lookup, lookup_dictionary
 from .input import load_translation_input
 from .review import REVIEW_PROMPT, parse_reviews
 from .workflow import _checkpoint, parse_translations
 
 
 PROMPT_DIR = Path(__file__).with_name("prompts")
+
+
+def _dictionary_results(issues, lookup):
+    terms = list(dict.fromkeys(term for issue in issues for term in issue.get("lookup_terms", [])))
+    results = []
+    for start in range(0, len(terms), MAX_TERMS):
+        batch = terms[start:start + MAX_TERMS]
+        try:
+            response = lookup(terms=batch)
+            json.dumps(response, ensure_ascii=False, allow_nan=False)
+            if "error" in response:
+                code = response["error"]["code"]
+                failure = {"status": "unavailable" if code == "dictionary_unavailable" else "failed",
+                           "error_code": code, "error": response["error"]["message"]}
+            else:
+                by_query = {item["query"]: item for item in response["results"]}
+                hits = []
+                for term in batch:
+                    item = by_query[term]
+                    result = {"term": term, "status": "found" if item["found"] else "not_found",
+                              "entries": item["entries"]}
+                    if item.get("truncated"):
+                        result["truncated"] = True
+                    hits.append(result)
+                results.extend(hits)
+                continue
+        except Exception:
+            failure = {"status": "failed", "error_code": "internal_error", "error": "Dictionary lookup failed."}
+        results.extend({"term": term, **failure} for term in batch)
+    return results
 
 
 def run_translation_revision(settings, run_dir, client=None, dictionary_lookup=None):
@@ -36,7 +66,7 @@ def run_translation_revision(settings, run_dir, client=None, dictionary_lookup=N
     for name in ("selected_predictions.csv", "revision_status.csv", "revision_history.jsonl"):
         if (run_dir / name).exists():
             raise ValueError(f"revision output already exists: {name}")
-    lookup = dictionary_lookup if dictionary_lookup is not None else load_dictionary_lookup(settings.dictionary_lookup)
+    lookup = dictionary_lookup if dictionary_lookup is not None else lookup_terms
     states = {}
     for source in sources:
         item_id = source["id"]
@@ -67,7 +97,8 @@ def run_translation_revision(settings, run_dir, client=None, dictionary_lookup=N
         "review_batch_size": settings.review_batch_size, "singleton_retries": settings.singleton_retries,
         "review_max_tokens": settings.review_max_tokens,
         "selection_rule": "recheck reports an empty errors array",
-        "dictionary_lookup": settings.dictionary_lookup or ("injected callable" if lookup else None),
+        "dictionary_lookup": "injected callable" if dictionary_lookup is not None else LOOKUP_TERMS_TOOL["function"]["name"],
+        "dictionary_tool": LOOKUP_TERMS_TOOL,
     })
     for name, prompt in (("revision_v1.md", revision_prompt), ("revision_review_v1.md", comparison_prompt)):
         append_jsonl(records_path, {"record_type": "prompt", "name": name, "content": prompt})
@@ -140,7 +171,7 @@ def run_translation_revision(settings, run_dir, client=None, dictionary_lookup=N
             batch = active[start:start + settings.batch_size]
             items = []
             for state in batch:
-                dictionary_results = lookup_dictionary(state["working_issues"], state["yue"], lookup)
+                dictionary_results = _dictionary_results(state["working_issues"], lookup)
                 for result in dictionary_results:
                     trace.write({"mode": "translation", "stage": "dictionary_lookup", "id": state["id"],
                                  "round": round_number, **result})

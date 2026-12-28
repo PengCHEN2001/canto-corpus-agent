@@ -24,7 +24,6 @@ class TranslationSettings:
     review_batch_size: int = 10
     review_max_tokens: int = 6000
     max_revisions: int = 2
-    dictionary_lookup: str | None = None
 
     @classmethod
     def from_dict(cls, payload):
@@ -46,13 +45,9 @@ class TranslationSettings:
         max_tokens = model.get("max_tokens", 3000)
         if type(max_tokens) is not int or max_tokens < 1:
             raise ValueError("max_tokens must be a positive integer")
-        dictionary_lookup = payload.get("dictionary_lookup")
-        if dictionary_lookup is not None and (not isinstance(dictionary_lookup, str)
-                                              or not dictionary_lookup.strip()
-                                              or ":" not in dictionary_lookup):
-            raise ValueError("dictionary_lookup must be null or module:function")
-        return cls(dict(model), batch_size, retries, review_batch_size, review_max_tokens,
-                   max_revisions, dictionary_lookup)
+        if payload.get("dictionary_lookup") is not None:
+            raise ValueError("Remove dictionary_lookup from the config to use the built-in dictionary tool")
+        return cls(dict(model), batch_size, retries, review_batch_size, review_max_tokens, max_revisions)
 
 
 def parse_translations(content, expected_ids):
