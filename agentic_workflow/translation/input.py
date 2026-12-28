@@ -9,7 +9,7 @@ from pathlib import Path
 from evaluation.eval_code.common import read_csv
 
 from ..common import append_jsonl
-from ..config import ROOT, create_run_dir
+from ..common import ROOT, create_run_dir
 
 
 def normalize_translation_input(items):

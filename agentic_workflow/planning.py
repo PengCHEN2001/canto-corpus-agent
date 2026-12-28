@@ -3,6 +3,38 @@ import json
 from .llm import parse_json
 
 
+class PlannedCallError(ValueError):
+    pass
+
+
+def _planned_call(trace, topic, stage, client, prompt, parser, *, temperature, max_tokens, context):
+    """Keep the original response even when the JSON or schema is invalid."""
+    for attempt in (1, 2):
+        response = None
+        request_prompt = prompt
+        if attempt == 2:
+            request_prompt += "\n上次没有返回符合要求的结果。请重新核对数量、字段和 JSON 格式。"
+        try:
+            response = client.complete(
+                [{"role": "user", "content": request_prompt}],
+                temperature=temperature, max_tokens=max_tokens,
+            )
+            result = parser(response.content)
+            error = None
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+            result = None
+            error = f"{type(exc).__name__}: {exc}"
+        record = {"topic": topic, "stage": stage, "attempt": attempt, "input": context,
+                  "prompt": request_prompt, "output": result, "error": error}
+        if response is not None:
+            record.update(raw_response=response.content, model=response.model,
+                          usage=response.usage, latency_seconds=response.latency_seconds)
+        trace.write(record)
+        if error is None:
+            return result, response
+    raise PlannedCallError(f"{topic}: {stage} failed after two attempts: {error}")
+
+
 def scenario_prompt(topic, target):
     if not isinstance(topic, str) or not topic.strip():
         raise ValueError("topic must be a nonempty string")

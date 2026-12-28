@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from agentic_workflow.config import ExperimentConfig
+from agentic_workflow.config_joint import ExperimentConfig
 
 
 class ScenarioPlanConfigTest(unittest.TestCase):

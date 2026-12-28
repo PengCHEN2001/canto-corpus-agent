@@ -1,11 +1,23 @@
 import csv
+from datetime import datetime, timezone
 from difflib import SequenceMatcher
 import json
 from pathlib import Path
 from string import Template
 
 
+ROOT = Path(__file__).resolve().parents[1]
 PROMPT_DIR = Path(__file__).resolve().parent / "prompts"
+RUNS_DIR = ROOT / "runs" / "evaluation" / "generation" / "agentic_workflow"
+
+
+def create_run_dir(output_dir=None):
+    if output_dir is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        output_dir = RUNS_DIR / stamp
+    run_dir = Path(output_dir)
+    run_dir.mkdir(parents=True, exist_ok=False)
+    return run_dir
 
 
 def render_prompt(name, **values):

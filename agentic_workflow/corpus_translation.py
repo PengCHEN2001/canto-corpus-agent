@@ -42,6 +42,12 @@ def translate_generated_yue(generation_result, settings, output_dir, client=None
     expected_ids = {row["id"] for row in sources}
     if set(predictions) != expected_ids or set(statuses) != expected_ids:
         raise ValueError("final translation IDs do not match generated sentence IDs")
+    failures = {}
+    if summary["failed_ids"]:
+        for path in (translation_dir / "translation_status.csv",
+                     translation_dir / "completion_repair" / "translation_status.csv"):
+            if path.is_file():
+                failures.update({row["id"]: row["error"] for row in read_csv(path, {"id", "error"}) if row["error"]})
     rows = [
         {
             **source,
@@ -51,4 +57,7 @@ def translate_generated_yue(generation_result, settings, output_dir, client=None
         }
         for source in sources
     ]
+    for row in rows:
+        if row["id"] in failures and not row["cmn"].strip():
+            row["failure_reason"] = failures[row["id"]]
     return CorpusTranslationResult(rows, translation_dir, summary, generation_result.missing_count)

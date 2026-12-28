@@ -1,45 +1,69 @@
+# Separate Cantonese generation and translation
 
-## Workflow
-
-For each topic:
-
-1. Load the frozen seed sentences for the topic.
-2. Reuse the exact Baseline generation prompt and append an optional scenario × sentence-type plan for one joint Cantonese–Chinese generation call.
-3. Check required fields, seed copies, exact duplicates, and near duplicates.
-4. Validate four quality scores plus critical_errors, source_issues, and translation_issues.
-5. Revise only failed pairs:
-   - source issues may revise both yue and cmn;
-   - translation-only issues preserve yue and revise cmn only.
-6. Revalidate only revised pairs against seeds and accepted sentences.
-7. Export accepted pairs to agent.csv.
-
-## Requirements
-
-Python 3.9+ and an OpenAI-compatible chat endpoint. The package uses the standard library plus the repository's existing evaluation helpers. No Agent framework or new dependency is required.
-
-The example configuration matches Baseline B: `mlx-community/Qwen3-8B-4bit`, temperature `0`, `max_tokens=9000`, and the local MLX endpoint on port `18080`. The local server should use the same thinking-disabled setup as the Baseline.
+The main `run` command prepares seeds, plans scenarios dynamically, generates
+Cantonese only, and then translates all accepted sources through the existing
+translation workflow. Cantonese generation uses rule-based checks only: no
+internal LLM checks authenticity or topic relevance or revises the Cantonese.
+See the [Separate architecture](architectures/separate.md). Joint generation is
+suspended; `workflow_joint.py`, `config_joint.py`, the legacy example, and the
+[v2 architecture](architectures/v2.md) are kept for prior experiments.
 
 ## Run
 
+Use a Python 3.10+ environment and an OpenAI-compatible endpoint. Set the model
+and URL in your config. If the endpoint needs authentication, put the key in
+an environment variable and set `model.api_key_env` to its **name**; do not put
+credentials in `base_url`. `model.base_url_env` is also supported.
+
 ```sh
 cp agentic_workflow/config.example.json agentic_workflow/config.json
-python3 -m agentic_workflow.cli run --config agentic_workflow/config.json
+uv run python -m agentic_workflow.cli run --config agentic_workflow/config.json \
+  --topics '旅游' '购物' '求职' --seeds-per-topic 10 --target-pairs 100
 ```
 
-Each run creates a new directory under `runs/evaluation/generation/agentic_workflow/` and never overwrites an existing run.
+CLI overrides take precedence over the config file, then defaults apply. With
+`seed_corpus: null`, all topics go to seed fabrication in one call. The example
+requests **30 seeds** and **300 final pairs**. Dynamic mode needs the existing
+[seed fabrication dependencies and prebuilt embeddings](../seed_fabrication/README.md);
+the run never rebuilds them. The optional [local dictionary](../dictionary/README.md)
+is used during translation revision when the reviewer requests terms.
 
-For model-planned generation, set `auto_plan_scenarios` to `true` in the
-generation config. Set `target_pairs` per topic (default 50) and
-`generation_batch_size` (default 10). The model proposes scenarios and quotas
-from each topic and its target count. Python checks the quotas, splits each scenario into
-batches, and checks new pairs against earlier accepted pairs for duplicates.
-This mode uses the model's plan in place of the configured static plan.
-The run records quotas, raw responses, retries, and accepted counts in
-`records.jsonl`, and includes a `subtopic` column in `agent.csv`.
-When a scenario has too few accepted pairs, the workflow requests the deficit
-again, for at most `max_topup_rounds` (default 2). Failed batches and rejected
-pairs may still leave the final export below the requested target. The output
-trace records the actual count for each scenario.
+For frozen mode, set `seed_corpus` in a copy of the config to an existing CSV,
+for example `evaluation/inputs/generation/seed_corpus.csv`, then run:
+
+```sh
+uv run python -m agentic_workflow.cli run --config agentic_workflow/config.frozen.json \
+  --topics '购物' --target-pairs 10
+```
+
+Omit `topics` from the frozen config and CLI to use its `target_topic` labels in
+file order. The selected rows, IDs, and provenance are snapshotted without
+retrieval or resampling; `seeds_per_topic` does not apply. Relative seed paths
+are relative to the repository root.
+
+| Config | Meaning |
+| --- | --- |
+| `topics`, `seed_corpus` | Requested topic labels and optional frozen CSV with `id,yue,target_topic`. |
+| `seeds_per_topic`, `target_pairs` | Independent per-topic counts. Defaults: 10 dynamic seeds and 50 pairs. |
+| `retrieval` | Seed random seed (42) and topic/sentence score cutoffs (0.55/0.40); `null` disables the respective cutoff if requested explicitly. |
+| `generation` | Batch size, near-duplicate threshold, and scenario/topic top-up budgets (default 2 each; allowed 0–2). |
+| `translation` | Existing `TranslationSettings`: batch sizes, review token budget, retry and revision settings (CLI main workflow caps singleton retries at 2). |
+| `model` | Shared model name, endpoint, timeout, token budget, temperatures, and environment variable names for endpoint/authentication. |
+
+A topic with some seeds proceeds with a warning; a topic with no seeds or no
+valid plan is skipped or failed and remains in the requested total. If no topic
+has a seed, no LLM call is made. Translation only starts after generation has
+finished. Nonempty translations with unresolved review issues are exported;
+there is no quality-based selection in the final CSV and no cross-stage top-up.
+
+```python
+import json
+from pathlib import Path
+from agentic_workflow.workflow import run_agent
+
+config = json.loads(Path("agentic_workflow/config.json").read_text(encoding="utf-8"))
+summary = run_agent(config)  # Optional output_dir and injectable client.
+```
 
 ## Translation input preparation
 
@@ -181,28 +205,43 @@ review status; a nonempty output is not automatically a correct translation.
 Final output files are not overwritten on rerun. Prepare a new run directory
 for another experiment.
 
-## Outputs
+## Main run artifacts and evaluation
+
+The default directory is `runs/evaluation/generation/agentic_workflow/<run_id>/`.
+An explicit `--output-dir` must be new. Completed stages are kept if a later
+stage fails. Translation artifacts exist only if translation starts.
 
 ```text
 <run_id>/
+├── config.json, records.jsonl
+├── seeds/{seed_corpus.csv,metadata.json}
+├── scenario_plans.json
+├── generated_yue.csv, generation_summary.json
+├── translation/  # Drafts, reviews, revisions, final predictions/status, traces
 ├── agent.csv
-└── records.jsonl
+├── failed_pairs.csv
+└── summary.json
 ```
 
-- `agent.csv`: accepted pairs only.
-- `records.jsonl`: append-only typed records for configuration, prompts, architecture, experiments, traces, iteration/error analysis, and artefact metadata.
+`agent.csv` contains exactly `pair_id,topic,yue,cmn`, with nonempty pairs in
+source order aligned by ID. `failed_pairs.csv` lists sources without usable
+translations and their statuses and failure reasons. `summary.json` reports
+per-topic seed coverage and deficits, the requested total (including skipped
+topics), exported counts, and relative artifact paths. `completed` means the
+quantity target was met, `partial` means some but not all pairs were delivered,
+and `failed` means no pairs were exported. The CLI exits nonzero for a failed
+run after saving its diagnostics; a partial run is usable.
 
-No raw corpus file, A/B corpus file, or merged corpus file is created. Initial generations and revisions remain available in the generation/revision trace records.
+The existing [evaluation tools](../evaluation/README.md#scoring-commands) are
+run separately. For example:
 
-## External evaluation
+```sh
+uv run python -m evaluation.eval_code.corpus \
+  --input <run_dir>/agent.csv --seeds <run_dir>/seeds/seed_corpus.csv
+uv run python -m evaluation.eval_code.judge \
+  --input <run_dir>/agent.csv --output <run_dir>/judge.jsonl --model YOUR_JUDGE_MODEL
+```
 
-Evaluation remains in the existing `evaluation/eval_code/` tools. This package does not run Judge or Python evaluation. Corpus C is the final accepted output; filtering and revision are part of the Agent system and are not removed from the comparison.
-
-## Minimal settings
-
-- `max_revisions`: maximum revision rounds after initial validation.
-- `validation_threshold`: minimum accepted score for each of the four dimensions.
-- `near_duplicate_threshold`: `difflib.SequenceMatcher` ratio used by the duplicate check.
-- `scenario_plans`: optional per-topic scenario counts and sentence types; counts must sum to 50.
-
-Agent duplicate checks are per topic. Near-duplicate comparison is O(n²) and intended for small to medium corpora.
+Generation checks for duplicates within each topic. Near-duplicate comparison
+is quadratic and intended for small to medium corpora. Neither completeness
+nor an internal translation recheck guarantees linguistic quality.

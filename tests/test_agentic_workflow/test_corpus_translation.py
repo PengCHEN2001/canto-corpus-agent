@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
 from agentic_workflow.corpus_translation import translate_generated_yue
 from agentic_workflow.generation import YueGenerationResult
@@ -54,6 +55,17 @@ class CorpusTranslationTest(unittest.TestCase):
         self.assertEqual(result.generation_missing_count, 1)
         self.assertEqual(result.translation_summary["status"], "completed")
         self.assertTrue((result.translation_dir / "predictions.csv").exists())
+
+    def test_failed_completeness_repair_keeps_failure_reason_and_source(self):
+        generated = YueGenerationResult([{"id": "C-1", "topic": "购物", "yue": "可唔可以退貨？"}], [], [])
+        self.settings.singleton_retries = 0
+        client = SimpleNamespace(complete=Mock(side_effect=[OSError("draft failed"), OSError("repair failed")]))
+        result = translate_generated_yue(generated, self.settings, self.root / "translation", client=client)
+        self.assertEqual(result.rows, [{
+            **generated.rows[0], "cmn": "", "translation_status": "failed", "review_status": "not_translated",
+            "failure_reason": "OSError: repair failed",
+        }])
+        self.assertEqual(result.translation_summary["failed_ids"], ["C-1"])
 
     def test_no_accepted_cantonese_skips_translation(self):
         generated = YueGenerationResult([], [], [{"topic": "购物", "missing_count": 5}])

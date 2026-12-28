@@ -1,13 +1,14 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from agentic_workflow.cli import run_command
-from agentic_workflow.common import get_record, read_records
+from agentic_workflow.common import get_record, load_grouped_csv, read_records
+from agentic_workflow.config_joint import ExperimentConfig, create_run_dir, initialize_records, write_artefact_index
 from agentic_workflow.llm import LLMResponse
+from agentic_workflow.schemas import TraceWriter
+from agentic_workflow.workflow_joint import run_agent, write_outputs
 
 
 def complete(messages, *, temperature, max_tokens):
@@ -44,9 +45,13 @@ class CLITest(unittest.TestCase):
                 "max_revisions": 1,
                 "model": {"model": "fake", "base_url": "http://fake/v1"},
             }, ensure_ascii=False), encoding="utf-8")
-            run_dir = root / "run"
+            config = ExperimentConfig.from_file(config_path)
+            run_dir = create_run_dir(root / "run")
+            initialize_records(config, run_dir)
+            trace = TraceWriter(run_dir / "records.jsonl")
             with patch("agentic_workflow.llm.ChatClient.complete", side_effect=complete):
-                run_command(SimpleNamespace(config=str(config_path), output_dir=str(run_dir)))
+                rows = run_agent(config, run_dir, trace, load_grouped_csv(config.seed_corpus, "target_topic"))
+            write_artefact_index(config, run_dir, write_outputs(run_dir, rows))
             self.assertEqual(
                 {path.name for path in run_dir.iterdir()},
                 {"agent.csv", "records.jsonl"},

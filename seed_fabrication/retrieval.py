@@ -9,14 +9,12 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 if __package__:
-    from .embedding_common import CORPORA_DIR, load_model
+    from .embedding_common import CORPORA_DIR, DEFAULT_SENTENCE_MIN_SCORE, DEFAULT_TOPIC_MIN_SCORE, load_model
     from .text_utils import text_key
 else:
-    from embedding_common import CORPORA_DIR, load_model
+    from embedding_common import CORPORA_DIR, DEFAULT_SENTENCE_MIN_SCORE, DEFAULT_TOPIC_MIN_SCORE, load_model
     from text_utils import text_key
 
-DEFAULT_TOPIC_MIN_SCORE = 0.55
-DEFAULT_SENTENCE_MIN_SCORE = 0.40
 TOPIC_INSTRUCTION = (
     "Given a topic keyword, retrieve the scenario category "
     "that best matches its meaning."

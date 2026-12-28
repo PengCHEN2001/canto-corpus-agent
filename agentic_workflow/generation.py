@@ -59,14 +59,15 @@ def _request_batch(topic, scenario, count, seeds, previous_yue, client, trace,
         request_prompt = prompt
         if attempt == 2:
             request_prompt += "\n上次回复的 JSON 格式不符合要求。请只返回指定的 JSON 对象。"
-        response = client.complete(
-            [{"role": "user", "content": request_prompt}],
-            temperature=temperature, max_tokens=max_tokens,
-        )
+        response = None
         try:
+            response = client.complete(
+                [{"role": "user", "content": request_prompt}],
+                temperature=temperature, max_tokens=max_tokens,
+            )
             sentences = parse_yue_batch(response.content)
             error = None
-        except (ValueError, TypeError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
             sentences = None
             error = f"{type(exc).__name__}: {exc}"
         if trace is not None:
@@ -74,9 +75,9 @@ def _request_batch(topic, scenario, count, seeds, previous_yue, client, trace,
                 "stage": "yue_generation", "topic": topic, "subtopic": scenario,
                 "round": round_number, "attempt": attempt, "requested_count": count,
                 "returned_count": len(sentences) if sentences is not None else None,
-                "prompt": request_prompt, "raw_response": response.content,
-                "error": error, "model": response.model,
-                "usage": response.usage, "latency_seconds": response.latency_seconds,
+                "prompt": request_prompt, "error": error,
+                **({"raw_response": response.content, "model": response.model, "usage": response.usage,
+                    "latency_seconds": response.latency_seconds} if response is not None else {}),
             })
         if error is None:
             return sentences, response.model
@@ -91,17 +92,18 @@ def _request_topic_topup_plan(topic, target, accepted, summaries, client, trace,
         request_prompt = prompt
         if attempt == 2:
             request_prompt += "\n上次计划不符合要求。请核对 JSON、场景名称和数量之和。"
-        response = client.complete(
-            [{"role": "user", "content": request_prompt}],
-            temperature=temperature, max_tokens=max_tokens,
-        )
+        response = None
         try:
+            response = client.complete(
+                [{"role": "user", "content": request_prompt}],
+                temperature=temperature, max_tokens=max_tokens,
+            )
             plan = parse_scenario_plan(response.content, target - accepted)
             repeated = existing_names.intersection(item["scenario"] for item in plan)
             if repeated:
                 raise ValueError(f"top-up plan repeats existing scenarios: {sorted(repeated)}")
             error = None
-        except (ValueError, TypeError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
             plan = None
             error = f"{type(exc).__name__}: {exc}"
         if trace is not None:
@@ -110,20 +112,16 @@ def _request_topic_topup_plan(topic, target, accepted, summaries, client, trace,
                 "round": round_number, "attempt": attempt,
                 "target_count": target, "accepted_count": accepted,
                 "missing_count": target - accepted,
-                "prompt": request_prompt, "raw_response": response.content,
-                "plan": plan, "error": error, "model": response.model,
-                "usage": response.usage, "latency_seconds": response.latency_seconds,
+                "prompt": request_prompt, "plan": plan, "error": error,
+                **({"raw_response": response.content, "model": response.model, "usage": response.usage,
+                    "latency_seconds": response.latency_seconds} if response is not None else {}),
             })
         if error is None:
             return plan
     return []
 
 
-def generate_yue_topics(plans, seed_groups, client, *, batch_size=10,
-                        temperature=0, max_tokens=3000, trace=None,
-                        near_duplicate_threshold=0.92, max_topup_rounds=2,
-                        max_topic_topup_rounds=2):
-    """Keep accepted sentences and report deficits without stopping later topics."""
+def validate_generation_settings(*, batch_size, near_duplicate_threshold, max_topup_rounds, max_topic_topup_rounds):
     if type(batch_size) is not int or batch_size < 1:
         raise ValueError("batch_size must be a positive integer")
     if type(max_topup_rounds) is not int or max_topup_rounds < 0:
@@ -132,6 +130,15 @@ def generate_yue_topics(plans, seed_groups, client, *, batch_size=10,
         raise ValueError("max_topic_topup_rounds must be a nonnegative integer")
     if type(near_duplicate_threshold) not in (int, float) or not 0 < near_duplicate_threshold <= 1:
         raise ValueError("near_duplicate_threshold must be between 0 and 1")
+
+
+def generate_yue_topics(plans, seed_groups, client, *, batch_size=10,
+                        temperature=0, max_tokens=3000, trace=None,
+                        near_duplicate_threshold=0.92, max_topup_rounds=2,
+                        max_topic_topup_rounds=2):
+    """Keep accepted sentences and report deficits without stopping later topics."""
+    validate_generation_settings(batch_size=batch_size, near_duplicate_threshold=near_duplicate_threshold,
+                                 max_topup_rounds=max_topup_rounds, max_topic_topup_rounds=max_topic_topup_rounds)
     rows = []
     summaries = []
     topic_summaries = []

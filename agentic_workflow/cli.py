@@ -1,25 +1,24 @@
 import argparse
+import json
+from pathlib import Path
 
-from .common import load_grouped_csv
-from .config import ExperimentConfig, create_run_dir, initialize_records, write_artefact_index
-from .llm import ChatClient
-from .schemas import TraceWriter
 from .translation.cli import register_commands
-from .workflow import run_agent, write_outputs
+from .workflow import run_agent
 
 
 def run_command(args):
-    config = ExperimentConfig.from_file(args.config)
-    seed_groups = load_grouped_csv(config.seed_corpus, "target_topic")
-    run_dir = create_run_dir(args.output_dir)
-    initialize_records(config, run_dir)
-    trace = TraceWriter(run_dir / "records.jsonl")
-    client = ChatClient.from_mapping(config.model)
-    rows = run_agent(config, run_dir, trace, seed_groups, client)
-    result = write_outputs(run_dir, rows, planned=config.auto_plan_scenarios)
-    write_artefact_index(config, run_dir, result)
-    print(f"c: {result['generated_rows']} generated rows, {result['final_rows']} final rows")
-    print(run_dir)
+    payload = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("config must be a JSON object")
+    for key in ("topics", "seeds_per_topic", "target_pairs"):
+        value = getattr(args, key, None)
+        if value is not None:
+            payload[key] = value
+    summary = run_agent(payload, output_dir=args.output_dir)
+    print(f"{summary['status']}: {summary['exported_pairs']}/{summary['requested_pairs']} pairs "
+          f"({summary['final_deficit']} missing)")
+    print(Path(summary["run_dir"]) / "summary.json")
+    return summary
 
 
 def main():
@@ -28,11 +27,16 @@ def main():
     run_parser = subparsers.add_parser("run", help="run the corpus agent")
     run_parser.add_argument("--config", required=True, help="experiment JSON config")
     run_parser.add_argument("--output-dir", help="new run directory")
+    run_parser.add_argument("--topics", nargs="+", help="override the requested topics")
+    run_parser.add_argument("--seeds-per-topic", type=int, help="override the dynamic seed quota per topic")
+    run_parser.add_argument("--target-pairs", type=int, help="override the desired pair count per topic")
     run_parser.set_defaults(func=run_command)
     register_commands(subparsers)
     args = parser.parse_args()
     try:
-        args.func(args)
+        result = args.func(args)
+        if args.command == "run" and result["status"] == "failed":
+            parser.exit(1)
     except (OSError, ValueError) as exc:
         parser.exit(1, f"Agent failed: {exc}\n")
 

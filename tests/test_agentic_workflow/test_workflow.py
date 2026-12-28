@@ -4,10 +4,10 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from agentic_workflow.common import read_records
-from agentic_workflow.config import ExperimentConfig
+from agentic_workflow.config_joint import ExperimentConfig
 from agentic_workflow.llm import LLMResponse
 from agentic_workflow.schemas import TraceWriter, read_pairs
-from agentic_workflow.workflow import run_agent, write_outputs
+from agentic_workflow.workflow_joint import run_agent, write_outputs
 
 
 class FakeClient:
