@@ -91,13 +91,18 @@ class SeparateWorkflowTest(unittest.TestCase):
         for name in summary["artifacts"].values():
             self.assertTrue((self.directory / name).exists(), name)
 
-    def test_dynamic_seeds_planning_failure_and_deficits(self):
-        config = ExperimentConfig.from_dict({**self.payload, "topics": ["太空", "海岸", "火山", "天氣"],
-                                             "target_pairs": 2, "seeds_per_topic": 3,
+    def test_topic_targets_with_dynamic_seeds_planning_failure_and_deficits(self):
+        topic_targets = [
+            {"topic": "太空", "target_pairs": 2},
+            {"topic": "海岸", "target_pairs": 3},
+            {"topic": "火山", "target_pairs": 4},
+            {"topic": "天氣", "target_pairs": 3},
+        ]
+        config = ExperimentConfig.from_dict({**self.payload, "topic_targets": topic_targets, "seeds_per_topic": 3,
                                              "retrieval": {"random_seed": 17, "topic_min_score": 0.7}})
         seed_rows = [{"id": i, "yue": f"參考句{i}。", "target_topic": topic}
                      for i, topic in enumerate(("太空", "火山", "天氣"))]
-        complete = Mock(side_effect=[plan(2), LLMResponse("bad JSON", "fake", {}, 0.1), plan(1), plan(2),
+        complete = Mock(side_effect=[plan(2), LLMResponse("bad JSON", "fake", {}, 0.1), plan(1), plan(3),
                                      yue("見到星星啦。", "參考句0。"), OSError("temporary outage"),
                                      yue("落雨喇。", "聽日會打風。")])
         client = SimpleNamespace(complete=complete)
@@ -122,9 +127,11 @@ class SeparateWorkflowTest(unittest.TestCase):
         self.assertEqual(connector.call_count, 1)
         self.assertIs(connector.call_args.kwargs["client"], client)
         self.assertEqual(summary["status"], "partial")
-        self.assertEqual((summary["requested_pairs"], summary["generated_yue"], summary["exported_pairs"]), (8, 3, 2))
-        self.assertEqual((summary["generation_deficit"], summary["translation_failures"], summary["final_deficit"]), (5, 1, 6))
-        self.assertEqual(summary["completion_rate"], 0.25)
+        self.assertEqual((summary["requested_pairs"], summary["generated_yue"], summary["exported_pairs"]), (12, 3, 2))
+        self.assertEqual((summary["generation_deficit"], summary["translation_failures"], summary["final_deficit"]), (9, 1, 10))
+        self.assertEqual(summary["completion_rate"], 2 / 12)
+        self.assertEqual([topic["requested_pairs"] for topic in summary["topics"]], [2, 3, 4, 3])
+        self.assertEqual([topic["final_deficit"] for topic in summary["topics"]], [1, 3, 4, 2])
         self.assertEqual(summary["topics"][1]["reason"], "no_seeds")
         self.assertEqual(summary["topics"][2]["reason"], "planning_failed")
         self.assertEqual(summary["topics"][0]["seed_warning"], "partial_seed_coverage")
@@ -133,6 +140,10 @@ class SeparateWorkflowTest(unittest.TestCase):
         self.assertEqual(len({row["id"] for row in generated}), 3)
         self.assertEqual([row["yue"] for row in read_csv(self.directory / "agent.csv")], ["見到星星啦。", "聽日會打風。"])
         self.assertEqual(read_csv(self.directory / "failed_pairs.csv")[0]["failure_reason"], "token limit")
+        snapshot = json.loads((self.directory / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(snapshot["topic_targets"], topic_targets)
+        generation = json.loads((self.directory / "generation_summary.json").read_text(encoding="utf-8"))
+        self.assertEqual((generation["requested_count"], generation["missing_count"]), (12, 9))
         trace = read_records(self.directory / "records.jsonl")
         self.assertTrue(any(record.get("raw_response") == "bad JSON" and record["error"] for record in trace))
         self.assertTrue(any(record.get("stage") == "yue_generation" and "outage" in (record.get("error") or "")
@@ -170,3 +181,40 @@ class SeparateWorkflowTest(unittest.TestCase):
         for overrides in cases:
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 ExperimentConfig.from_dict({**self.payload, "topics": ["甲"], **overrides})
+
+    def test_topic_targets_validation(self):
+        target = {"topic": "甲", "target_pairs": 2}
+        cases = (
+            {"topic_targets": []},
+            {"topic_targets": {"甲": 2}},
+            {"topic_targets": ["甲"]},
+            {"topic_targets": [{"topic": "", "target_pairs": 2}]},
+            {"topic_targets": [{"topic": "甲"}]},
+            {"topic_targets": [{**target, "target_pairs": False}]},
+            {"topic_targets": [{**target, "target_pairs": 0}]},
+            {"topic_targets": [target, {**target, "topic": " 甲 "}]},
+            {"topic_targets": [target], "topics": ["甲"]},
+            {"topic_targets": [target], "target_pairs": 2},
+        )
+        for overrides in cases:
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                ExperimentConfig.from_dict({**self.payload, **overrides})
+
+    def test_cli_topic_targets_overrides(self):
+        config = self.root / "settings.json"
+        config.write_text(json.dumps({**self.payload, "topic_targets": [
+            {"topic": "甲", "target_pairs": 2}, {"topic": "乙", "target_pairs": 3},
+        ]}), encoding="utf-8")
+        cases = (
+            ([], (("甲", 2), ("乙", 3))),
+            (["--topics", "乙", "甲"], (("乙", 3), ("甲", 2))),
+            (["--target-pairs", "4"], (("甲", 4), ("乙", 4))),
+            (["--topics", "丙", "--target-pairs", "4"], (("丙", 4),)),
+        )
+        for flags, expected in cases:
+            argv = ["agent", "run", "--config", str(config), *flags]
+            with self.subTest(flags=flags), patch.object(sys, "argv", argv), patch("agentic_workflow.cli.run_agent") as run:
+                run.return_value = {"status": "completed", "exported_pairs": 3, "requested_pairs": 3,
+                                    "final_deficit": 0, "run_dir": self.directory}
+                main()
+                self.assertEqual(ExperimentConfig.from_dict(run.call_args.args[0]).topic_targets, expected)

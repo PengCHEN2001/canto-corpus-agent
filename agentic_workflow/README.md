@@ -17,13 +17,12 @@ credentials in `base_url`. `model.base_url_env` is also supported.
 
 ```sh
 cp agentic_workflow/config.example.json agentic_workflow/config.json
-uv run python -m agentic_workflow.cli run --config agentic_workflow/config.json \
-  --topics '旅游' '购物' '求职' --seeds-per-topic 10 --target-pairs 100
+uv run python -m agentic_workflow.cli run --config agentic_workflow/config.json
 ```
 
-CLI overrides take precedence over the config file, then defaults apply. With
-`seed_corpus: null`, all topics go to seed fabrication in one call. The example
-requests **30 seeds** and **300 final pairs**. Dynamic mode needs the existing
+The example requests **30 seeds** and **200 final pairs**, with 100 for 旅游,
+60 for 购物, and 40 for 求职. With `seed_corpus: null`, all topics go to seed
+fabrication in one call. Dynamic mode needs the existing
 [seed fabrication dependencies and prebuilt embeddings](../seed_fabrication/README.md);
 the run never rebuilds them. The optional [local dictionary](../dictionary/README.md)
 is used during translation revision when the reviewer requests terms.
@@ -36,15 +35,22 @@ uv run python -m agentic_workflow.cli run --config agentic_workflow/config.froze
   --topics '购物' --target-pairs 10
 ```
 
-Omit `topics` from the frozen config and CLI to use its `target_topic` labels in
-file order. The selected rows, IDs, and provenance are snapshotted without
-retrieval or resampling; `seeds_per_topic` does not apply. Relative seed paths
-are relative to the repository root.
+With `topic_targets`, `--topics` selects or reorders configured topics and carries
+their counts with them. Use `--target-pairs` to apply one count to every selected
+topic, including topics added through `--topics`. The legacy `topics` and
+`target_pairs` config fields still support one shared count. Use one format per
+config file. Run snapshots record the resolved `topic_targets`.
+
+In frozen mode, omit both topic fields and `--topics` to infer labels from the
+CSV in file order. The selected rows, IDs, and provenance are snapshotted
+without retrieval or resampling. Relative seed paths are relative to the
+repository root.
 
 | Config | Meaning |
 | --- | --- |
-| `topics`, `seed_corpus` | Requested topic labels and optional frozen CSV with `id,yue,target_topic`. |
-| `seeds_per_topic`, `target_pairs` | Independent per-topic counts. Defaults: 10 dynamic seeds and 50 pairs. |
+| `topic_targets` | Ordered list of unique topic labels with a positive integer `target_pairs` for each. |
+| `topics`, `target_pairs` | Legacy topic list and shared per-topic pair count, which defaults to 50. |
+| `seeds_per_topic`, `seed_corpus` | Dynamic seed quota per topic (default 10) and optional frozen CSV with `id,yue,target_topic`. |
 | `retrieval` | Seed random seed (42) and topic/sentence score cutoffs (0.55/0.40); `null` disables the respective cutoff if requested explicitly. |
 | `generation` | Batch size, near-duplicate threshold, and scenario/topic top-up budgets (default 2 each; allowed 0–2). |
 | `translation` | Existing `TranslationSettings`: batch sizes, review token budget, retry and revision settings (CLI main workflow caps singleton retries at 2). |

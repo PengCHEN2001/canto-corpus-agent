@@ -72,6 +72,7 @@ def _counts(requested, generated, exported):
 def run_agent(config, output_dir=None, client=None):
     """Run Separate generation and return counts and artifact paths for this run."""
     config = ExperimentConfig.from_dict(config.to_dict() if isinstance(config, ExperimentConfig) else config)
+    requested_pairs = sum(target for _, target in config.topic_targets)
     run_dir = create_run_dir(output_dir)
     trace = TraceWriter(run_dir / "records.jsonl")
     snapshot = config.to_dict()
@@ -104,11 +105,11 @@ def run_agent(config, output_dir=None, client=None):
             )
             return response.content
 
-        for current_topic in config.topics:
+        for current_topic, target in config.topic_targets:
             if not seed_groups.get(current_topic):
                 continue
             try:
-                plan = plan_topics([(current_topic, config.target_pairs)], request_plan)
+                plan = plan_topics([(current_topic, target)], request_plan)
                 plans[current_topic] = plan[current_topic.strip()]
             except PlannedCallError as exc:
                 planning_errors[current_topic] = str(exc)
@@ -125,8 +126,8 @@ def run_agent(config, output_dir=None, client=None):
             "topic_summaries": generated.topic_summaries, "scenario_summaries": generated.scenario_summaries,
             "candidate_count": sum(item["candidate_count"] for item in generated.scenario_summaries),
             "rejected_counts": dict(rejected),
-            "requested_count": len(config.topics) * config.target_pairs, "accepted_count": len(generated.rows),
-            "missing_count": len(config.topics) * config.target_pairs - len(generated.rows),
+            "requested_count": requested_pairs, "accepted_count": len(generated.rows),
+            "missing_count": requested_pairs - len(generated.rows),
         })
 
         stage = "translation"
@@ -141,9 +142,9 @@ def run_agent(config, output_dir=None, client=None):
     generated_counts = Counter(row["topic"] for row in generated.rows)
     exported_counts = Counter(row["topic"] for row in pairs)
     by_topic = []
-    for topic in config.topics:
+    for topic, target in config.topic_targets:
         seeds = len(seed_groups.get(topic, ()))
-        counts = _counts(config.target_pairs, generated_counts[topic], exported_counts[topic])
+        counts = _counts(target, generated_counts[topic], exported_counts[topic])
         reason = None
         if error and error["stage"] in {"setup", "seed_preparation"}:
             reason = error["stage"] + "_failed"
@@ -171,7 +172,7 @@ def run_agent(config, output_dir=None, client=None):
         "translation": "translation", "translation_status": "translation/final_status.csv",
         "agent_csv": "agent.csv", "failed_pairs": "failed_pairs.csv", "summary": "summary.json",
     }
-    counts = _counts(len(config.topics) * config.target_pairs, len(generated.rows), len(pairs))
+    counts = _counts(requested_pairs, len(generated.rows), len(pairs))
     artifacts = {key: name for key, name in paths.items() if key == "summary" or (run_dir / name).exists()}
     summary = {
         "run_dir": str(run_dir), "status": "completed" if not counts["final_deficit"] else "partial" if pairs else "failed",

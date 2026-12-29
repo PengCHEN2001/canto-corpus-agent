@@ -83,13 +83,16 @@ def _model_settings(payload):
 
 @dataclass
 class ExperimentConfig:
-    topics: tuple[str, ...]
+    topic_targets: tuple[tuple[str, int], ...]
     seed_corpus: Path | None
     seeds_per_topic: int | None
-    target_pairs: int
     retrieval: dict
     generation: dict
     translation: TranslationSettings
+
+    @property
+    def topics(self):
+        return tuple(topic for topic, _ in self.topic_targets)
 
     @property
     def model(self):
@@ -99,17 +102,33 @@ class ExperimentConfig:
     def from_dict(cls, payload):
         payload = _mapping(payload, "config")
         seed_corpus = payload.get("seed_corpus")
-        topics = payload.get("topics")
         if seed_corpus is not None:
             if not isinstance(seed_corpus, (str, Path)) or not str(seed_corpus).strip():
                 raise ValueError("seed_corpus must be a CSV path or null")
             seed_corpus = ROOT / Path(seed_corpus)
-            if topics is None:
+
+        if "topic_targets" in payload:
+            if "topics" in payload or "target_pairs" in payload:
+                raise ValueError("topic_targets cannot be combined with topics or target_pairs")
+            entries = payload["topic_targets"]
+            if not isinstance(entries, list) or not entries:
+                raise ValueError("topic_targets must be a nonempty list")
+            entries = [_mapping(entry, "topic_targets entry") for entry in entries]
+            topics = _validate_topics([entry.get("topic") for entry in entries])
+            topic_targets = tuple(
+                (topic, _positive_int(entry.get("target_pairs"), f"topic_targets[{index}].target_pairs"))
+                for index, (topic, entry) in enumerate(zip(topics, entries))
+            )
+        else:
+            topics = payload.get("topics")
+            if topics is None and seed_corpus is not None:
                 topics = list(dict.fromkeys(row["target_topic"] for row in read_csv(seed_corpus, SEED_REQUIRED)))
-        topics = _validate_topics(topics)
+            topics = _validate_topics(topics)
+            target_pairs = _positive_int(payload.get("target_pairs", 50), "target_pairs")
+            topic_targets = tuple((topic, target_pairs) for topic in topics)
+
         seeds_per_topic = (_positive_int(payload.get("seeds_per_topic", 10), "seeds_per_topic")
                            if seed_corpus is None else None)
-        target_pairs = _positive_int(payload.get("target_pairs", 50), "target_pairs")
 
         retrieval = {"random_seed": 42, "topic_min_score": DEFAULT_TOPIC_MIN_SCORE,
                      "sentence_min_score": DEFAULT_SENTENCE_MIN_SCORE}
@@ -136,7 +155,7 @@ class ExperimentConfig:
         translation = TranslationSettings.from_dict({**raw_translation, "model": model})
         if translation.singleton_retries > 2:
             raise ValueError("translation.singleton_retries must be at most 2")
-        return cls(topics, seed_corpus, seeds_per_topic, target_pairs, retrieval, generation, translation)
+        return cls(topic_targets, seed_corpus, seeds_per_topic, retrieval, generation, translation)
 
     def check_model_endpoint(self):
         load_project_env()
@@ -149,7 +168,8 @@ class ExperimentConfig:
     def to_dict(self):
         translation = asdict(self.translation)
         model = translation.pop("model")
-        return {"topics": list(self.topics), "seed_corpus": str(self.seed_corpus) if self.seed_corpus else None,
-                "seeds_per_topic": self.seeds_per_topic, "target_pairs": self.target_pairs,
+        return {"topic_targets": [{"topic": topic, "target_pairs": target} for topic, target in self.topic_targets],
+                "seed_corpus": str(self.seed_corpus) if self.seed_corpus else None,
+                "seeds_per_topic": self.seeds_per_topic,
                 "retrieval": self.retrieval, "generation": self.generation, "translation": translation,
                 "model": model}

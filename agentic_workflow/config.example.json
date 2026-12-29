@@ -1,7 +1,10 @@
 {
-  "topics": ["旅游", "购物", "求职"],
+  "topic_targets": [
+    {"topic": "旅游", "target_pairs": 100},
+    {"topic": "购物", "target_pairs": 60},
+    {"topic": "求职", "target_pairs": 40}
+  ],
   "seeds_per_topic": 10,
-  "target_pairs": 50,
   "seed_corpus": null,
   "retrieval": {
     "random_seed": 42,
