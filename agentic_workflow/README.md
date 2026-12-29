@@ -71,6 +71,38 @@ config = json.loads(Path("agentic_workflow/config.json").read_text(encoding="utf
 summary = run_agent(config)  # Optional output_dir and injectable client.
 ```
 
+## Local web interface
+
+From the project root, use the existing Python environment.
+
+```sh
+.venv/bin/python -m agentic_workflow.web
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Generation accepts multiple
+topics and a target pair count for each. Translation accepts a UTF-8 CSV with a
+`yue` column and optional `id`, or a JSON array of sentences or `id,yue` objects.
+The interface defaults to English. Choose Simplified Chinese or Traditional
+Chinese (Hong Kong) in the header to save that preference in your browser.
+Track each job in the progress panel and download its CSV when it finishes.
+Translation exports source text, the selected translation, and each row's
+translation and review status.
+
+The server loads `agentic_workflow/config.json` when present. If the file is absent
+or its endpoint still has the example placeholder, Web UI uses `LLM_MODEL`,
+`LLM_BASE_URL`, and `LLM_API_KEY` from the environment or the project `.env`.
+Translation shares this model and uses the configured translation settings.
+Pass `--generation-config PATH` or `--translation-config PATH` to select specific
+settings. For dynamic topics, run `COMET=0 RETRIEVAL=1 bash setup.sh` to prepare
+the retrieval dependencies, corpora, and embeddings. Set `EMBEDDING_DEVICE` to
+select a device during setup and retrieval. A frozen seed CSV allows generation
+from its topic labels using the existing seed snapshot.
+
+Jobs run one at a time. Progress is available while the server is running,
+and artifacts stay under `runs/web/` after shutdown. `--output-dir` sets a
+different artifact directory and `--port` selects another local port.
+If the Web UI is already running on port 8765, open its existing URL.
+
 ## Translation input preparation
 
 Pure translation code is in `translation/`, with its own `input.py`, `workflow.py`, `review.py`, `revision.py`, `prompts/`, `cli.py`, and `config.example.json`. It shares the existing model client and logging helpers. It accepts any number of Cantonese sentences without topics or reference translations. Input preparation, first-draft translation, internal review, and revision with comparison review are implemented.

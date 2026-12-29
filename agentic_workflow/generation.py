@@ -135,7 +135,7 @@ def validate_generation_settings(*, batch_size, near_duplicate_threshold, max_to
 def generate_yue_topics(plans, seed_groups, client, *, batch_size=10,
                         temperature=0, max_tokens=3000, trace=None,
                         near_duplicate_threshold=0.92, max_topup_rounds=2,
-                        max_topic_topup_rounds=2):
+                        max_topic_topup_rounds=2, on_generated=None):
     """Keep accepted sentences and report deficits without stopping later topics."""
     validate_generation_settings(batch_size=batch_size, near_duplicate_threshold=near_duplicate_threshold,
                                  max_topup_rounds=max_topup_rounds, max_topic_topup_rounds=max_topic_topup_rounds)
@@ -211,6 +211,8 @@ def generate_yue_topics(plans, seed_groups, client, *, batch_size=10,
                                 "subtopic": scenario, "round": round_number,
                                 "yue": yue, "id": row_id, "error_code": reason,
                             })
+                    if on_generated is not None:
+                        on_generated(topic, len(topic_rows))
             missing = quota - accepted_in_scenario
             summary = {
                 "topic": topic, "subtopic": scenario, "target_count": quota,

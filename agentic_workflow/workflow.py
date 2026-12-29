@@ -69,7 +69,7 @@ def _counts(requested, generated, exported):
             "final_deficit": requested - exported, "completion_rate": exported / requested}
 
 
-def run_agent(config, output_dir=None, client=None):
+def run_agent(config, output_dir=None, client=None, *, on_generated=None):
     """Run Separate generation and return counts and artifact paths for this run."""
     config = ExperimentConfig.from_dict(config.to_dict() if isinstance(config, ExperimentConfig) else config)
     requested_pairs = sum(target for _, target in config.topic_targets)
@@ -117,7 +117,9 @@ def run_agent(config, output_dir=None, client=None):
 
         stage = "yue_generation"
         if plans:
-            generated = generate_yue_topics(plans, seed_groups, client, trace=trace, **config.generation, **model_options)
+            generated = generate_yue_topics(
+                plans, seed_groups, client, trace=trace, on_generated=on_generated, **config.generation, **model_options,
+            )
         write_csv(run_dir / "generated_yue.csv", generated.rows, YUE_FIELDS)
         rejected = Counter()
         for scenario in generated.scenario_summaries:

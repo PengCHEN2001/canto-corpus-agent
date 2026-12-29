@@ -8,3 +8,4 @@ __pycache__/
 data/
 *config.json
 evaluation/api_baseline.local.json
+/runs/web/

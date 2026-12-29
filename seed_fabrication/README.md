@@ -2,18 +2,27 @@
 
 ## Setup
 
-From the repository root in a fresh checkout:
+From the repository root, prepare the dynamic retrieval data and dependencies:
 
 ```sh
-uv venv --python 3.14
-uv pip install -r seed_fabrication/requirements.txt
+COMET=0 RETRIEVAL=1 bash setup.sh
 ```
 
+Setup exports Life Scenarios, its evaluation split, and HKCanCor when their
+local files are missing. It builds Life Scenarios topic embeddings and HKCanCor
+sentence embeddings. Rerunning setup reuses current exports and indexes. After
+re-exporting a corpus manually, rerun setup to rebuild the affected index.
+
+The embedding device is selected automatically by default. Set
+`EMBEDDING_DEVICE=cpu`, `EMBEDDING_DEVICE=cuda`, or `EMBEDDING_DEVICE=mps` to
+choose a device. Export the variable in the shell that starts the Web UI or
+runs retrieval to use the same choice for query embeddings.
+
+For manual installation in the existing virtual environment, run
+`uv pip install -r seed_fabrication/requirements.txt`.
 The requirements do not pin PyTorch to a particular device or package index.
 If you need a specific CUDA or ROCm build, install the PyTorch build for your
-hardware in the same environment first. Sentence embedding currently uses
-`device="cuda"` and needs a compatible GPU build; the unit tests do not run the
-embedding model.
+hardware in the same environment first.
 
 ## Export the corpora
 
@@ -50,10 +59,13 @@ name counts, an ID-to-names mapping, and sentence counts by topic ID.
 
 ## Generate embeddings
 
-After re-exporting a corpus, **regenerate its sentence embeddings** before
-retrieval. If the previous export had more shards, move its `embedded/`
-directory aside before rebuilding so obsolete shards are not left behind.
-Regenerate topic embeddings after re-exporting Life Scenarios.
+For the dynamic retrieval indexes, rerun `RETRIEVAL=1 bash setup.sh` after
+re-exporting a corpus. Setup replaces the HKCanCor shards after a successful
+build and removes obsolete shards.
+
+For a manual sentence embedding rebuild, move the old `embedded/` directory
+aside first if the new export has fewer shards. Both embedding commands accept
+`--device` to override the device for that run.
 
 ```sh
 uv run python -m seed_fabrication.embedding_sentences --corpus hkcancor

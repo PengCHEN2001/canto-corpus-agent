@@ -20,20 +20,25 @@ class CorpusTranslationResult:
     generation_missing_count: int
 
 
+def run_corpus_translation(sentences, settings, output_dir, client=None):
+    """Run draft translation, review, revision, and completeness repair."""
+    translation_dir, prepared = prepare_translation_input(sentences=sentences, output_dir=output_dir)
+    run_initial_translation(prepared, settings, translation_dir, client=client)
+    run_translation_review(settings, translation_dir, client=client)
+    run_translation_revision(settings, translation_dir, client=client)
+    summary = finalize_translation(settings, translation_dir, review=True, revise=True, client=client)
+    return translation_dir, summary
+
+
 def translate_generated_yue(generation_result, settings, output_dir, client=None):
     """Translate all accepted sources, then join final predictions by source ID."""
     sources = generation_result.rows
     if not sources:
         return CorpusTranslationResult([], None, None, generation_result.missing_count)
 
-    translation_dir, prepared = prepare_translation_input(
-        sentences=[{"id": row["id"], "yue": row["yue"]} for row in sources],
-        output_dir=output_dir,
+    translation_dir, summary = run_corpus_translation(
+        [{"id": row["id"], "yue": row["yue"]} for row in sources], settings, output_dir, client=client,
     )
-    run_initial_translation(prepared, settings, translation_dir, client=client)
-    run_translation_review(settings, translation_dir, client=client)
-    run_translation_revision(settings, translation_dir, client=client)
-    summary = finalize_translation(settings, translation_dir, review=True, revise=True, client=client)
 
     predictions_path = translation_dir / "predictions.csv"
     statuses_path = translation_dir / "final_status.csv"

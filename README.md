@@ -54,4 +54,4 @@ Some files shown here are local and may be absent from a fresh clone. See the [M
 
 The GPT and local Qwen3 baselines cover two tasks: translating the same Cantonese sentences and generating new Cantonese–Chinese pairs from shared seeds. The evaluation records reference-based translation scores, corpus completeness and diversity, qualitative errors, and an exploratory Qwen Judge trial.
 
-The [main agent workflow](agentic_workflow/README.md) runs Separate generation and translation: it prepares dynamic or frozen seeds, plans scenarios, generates Cantonese, and then translates and exports evaluation-ready pairs. A web interface is not yet implemented.
+The [main agent workflow](agentic_workflow/README.md) prepares dynamic or frozen seeds, plans scenarios, generates Cantonese, and translates and exports evaluation-ready pairs. The [local web interface](agentic_workflow/README.md#local-web-interface) runs generation and translation with progress and CSV downloads.

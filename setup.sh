@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# First-time setup for the frozen-seed corpus experiments.
+# First-time setup for corpus experiments and optional dynamic retrieval.
 set -euo pipefail
 
 usage() {
     echo "Usage: bash setup.sh"
     echo "Optional: COMET=0 skips COMET; PYTHON_VERSION=3.14 selects main Python."
+    echo "RETRIEVAL=1 prepares dynamic retrieval. EMBEDDING_DEVICE=auto, cpu, cuda, or mps selects the embedding device."
     echo "Run from the corpus project root, or set PROJECT_DIR."
 }
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
@@ -13,6 +14,7 @@ if (( $# != 0 )); then usage; exit 2; fi
 cd "${PROJECT_DIR:-$PWD}"
 PYTHON_VERSION=${PYTHON_VERSION:-3.14}
 COMET=${COMET:-1}
+RETRIEVAL=${RETRIEVAL:-0}
 
 [[ -f .env.example && -f agentic_workflow/cli.py && -f dictionary/build_dict.py \
     && -f evaluation/requirements.txt && -f dictionary/requirements.txt ]] || {
@@ -23,6 +25,7 @@ command -v uv >/dev/null 2>&1 || {
     exit 1
 }
 case "$COMET" in 0|1) ;; *) echo "COMET must be 0 or 1." >&2; exit 2 ;; esac
+case "$RETRIEVAL" in 0|1) ;; *) echo "RETRIEVAL must be 0 or 1." >&2; exit 2 ;; esac
 
 # Never overwrite credentials.
 if [[ ! -e .env && ! -L .env ]]; then
@@ -59,6 +62,14 @@ fi
 # Check the actual lookup engine and data; stop if data cannot be loaded.
 .venv/bin/python -c 'from dictionary.tools import get_dictionary; d = get_dictionary(); print(f"Dictionary ready: {d.entry_count} entries")'
 
+if [[ "$RETRIEVAL" == 1 ]]; then
+    echo "=== Dynamic seed retrieval ==="
+    uv pip install --python .venv/bin/python -r seed_fabrication/requirements.txt
+    .venv/bin/python -m seed_fabrication.prepare_retrieval
+else
+    echo "Dynamic seed retrieval skipped. Use RETRIEVAL=1 to prepare it."
+fi
+
 if [[ "$COMET" == 1 ]]; then
     echo "=== COMET environment ==="
     make_venv .venv-comet 3.10
@@ -68,6 +79,6 @@ else
     echo "COMET setup skipped. Use COMET=0 when running evaluation."
 fi
 
-echo "Setup complete. Frozen inputs are already versioned; no corpus retrieval or embeddings required."
+echo "Setup complete. Frozen experiment inputs are already versioned."
 echo "Check .env before running: bash run_experiments.sh"
 echo "COMET checkpoint is downloaded by the evaluator on first use (if enabled)."

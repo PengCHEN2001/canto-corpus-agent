@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 CORPORA_DIR = Path(__file__).resolve().parents[1] / "data" / "corpora"
@@ -10,6 +11,8 @@ DEFAULT_SENTENCE_MIN_SCORE = 0.40
 def load_model(device=None):
     from sentence_transformers import SentenceTransformer
 
-    model = SentenceTransformer(MODEL_NAME, device=device)
+    if device is None:
+        device = os.environ.get("EMBEDDING_DEVICE") or "auto"
+    model = SentenceTransformer(MODEL_NAME, device=None if device == "auto" else device)
     model.max_seq_length = MAX_SEQ_LENGTH
     return model

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#262039">
+  <title>Cantonese Corpus Workbench</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/messages.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell brand">
+      <span class="brand-mark" aria-hidden="true">粵</span>
+      <span class="brand-name" data-msg="brand">Cantonese Corpus Workbench</span>
+      <select id="language" class="language" aria-label="Interface language" data-msg-label="language">
+        <option value="en" lang="en">English</option>
+        <option value="zh-Hans" lang="zh-Hans">简体中文</option>
+        <option value="zh-HK" lang="zh-HK">繁體中文（香港）</option>
+      </select>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1 data-msg="heading">Cantonese parallel corpus</h1>
+      <p data-msg="intro">Generate sentence pairs by topic or translate Cantonese text into simplified written Chinese.</p>
+    </div>
+    <nav class="tabs" aria-label="Workflows" data-msg-label="workflows">
+      <button type="button" class="tab" data-kind="generation" aria-pressed="true" data-msg="generation">Generation</button>
+      <button type="button" class="tab" data-kind="translation" aria-pressed="false" data-msg="translation">Translation</button>
+    </nav>
+    <div class="workspace">
+      <form class="panel input-panel" id="generation" novalidate>
+        <div class="panel-heading">
+          <h2 data-msg="targets">Topics and targets</h2>
+          <p data-msg="targetsHint">Set the number of sentence pairs to export for each topic.</p>
+        </div>
+        <div id="topic-rows"></div>
+        <button type="button" class="add-topic" id="add-topic"><span aria-hidden="true">＋</span> <span data-msg="addTopic">Add topic</span></button>
+        <div class="form-footer">
+          <span class="total"><span data-msg="totalPairs">Total pairs</span> <strong id="total-pairs">10</strong></span>
+          <button type="submit" class="primary" data-msg="startGeneration">Start generation</button>
+        </div>
+        <p class="form-error" id="generation-error" role="alert" hidden></p>
+      </form>
+
+      <form class="panel input-panel" id="translation" hidden novalidate>
+        <div class="panel-heading">
+          <h2 data-msg="upload">Upload Cantonese text</h2>
+          <p data-msg="uploadLimit">UTF-8 CSV or JSON, up to 10 MB.</p>
+        </div>
+        <div class="upload">
+          <div class="file-picker">
+            <input type="file" id="corpus-file" class="file-input" accept=".csv,.json" required aria-describedby="file-name upload-hint">
+            <label for="corpus-file" class="file-button" data-msg="chooseFile">Choose file</label>
+            <span id="file-name" data-msg="noFile">No file selected</span>
+          </div>
+          <p id="upload-hint" data-msg="uploadHint">CSV needs a yue column. JSON accepts an array of sentences.</p>
+        </div>
+        <div class="form-footer">
+          <button type="submit" class="primary" data-msg="startTranslation">Start translation</button>
+        </div>
+        <p class="form-error" id="translation-error" role="alert" hidden></p>
+      </form>
+
+      <section class="panel status-panel" aria-labelledby="job-title">
+        <div class="status-heading">
+          <h2 id="job-title" data-msg="progress">Job progress</h2>
+          <span id="job-state" class="state" data-state="idle">Ready</span>
+        </div>
+        <div id="job-content" aria-live="polite">
+          <p class="muted" id="job-detail">Track your job here after submitting.</p>
+          <progress id="job-progress" aria-label="Current stage progress" data-msg-label="stageProgress" hidden></progress>
+          <p id="job-note" class="muted" hidden></p>
+          <div id="topic-status" class="topic-status" hidden></div>
+        </div>
+        <a id="download" class="download" hidden><span data-msg="download">Download CSV</span> <span aria-hidden="true">↓</span></a>
+      </section>
+    </div>
+  </main>
+
+  <template id="topic-row">
+    <div class="topic-row">
+      <label><span data-msg="topic">Topic</span>
+        <input name="topic" type="text" placeholder="e.g. shopping" data-msg-placeholder="topicPlaceholder" required>
+      </label>
+      <label><span data-msg="targetPairs">Target pairs</span>
+        <input name="count" type="number" min="1" step="1" value="10" inputmode="numeric" required>
+      </label>
+      <button type="button" class="remove-topic" aria-label="Remove topic" data-msg-label="removeTopic" title="Remove topic" data-msg-title="removeTopic">×</button>
+    </div>
+  </template>
+</body>
+</html>

@@ -18,9 +18,9 @@ else:
     from text_utils import text_key
 
 
-def load_hkcancor():
+def load_hkcancor(corpora_dir=None):
     utterances = pycantonese.hkcancor().utterances()
-    directory = CORPORA_DIR / "hkcancor"
+    directory = (CORPORA_DIR if corpora_dir is None else Path(corpora_dir)) / "hkcancor"
     directory.mkdir(parents=True, exist_ok=True)
     cleaned_size = duplicates_removed = 0
     seen = set()
@@ -53,7 +53,7 @@ def load_hkcancor():
         metadata_path.replace(directory / metadata_path.name)
 
 
-def load_life_scenarios(seed=42):
+def load_life_scenarios(seed=42, *, corpora_dir=None):
     rows = load_dataset(
         "csv",
         data_files="hf://datasets/leeduckgo/cantonese-life-scenarios-corpus/index.csv",
@@ -96,8 +96,9 @@ def load_life_scenarios(seed=42):
         "eval": sorted(eval_indices),
         "life_scenarios": [i for i in range(len(rows)) if i not in eval_indices],
     }
-    CORPORA_DIR.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=CORPORA_DIR) as staging:
+    corpora_dir = CORPORA_DIR if corpora_dir is None else Path(corpora_dir)
+    corpora_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=corpora_dir) as staging:
         for name, indices in splits.items():
             staged_dir = Path(staging) / name
             staged_dir.mkdir()
@@ -130,7 +131,7 @@ def load_life_scenarios(seed=42):
                 encoding="utf-8"
             )
         for name in splits:
-            directory = CORPORA_DIR / name
+            directory = corpora_dir / name
             directory.mkdir(exist_ok=True)
             for filename in ("life_scenarios.csv", "metadata.json"):
                 (Path(staging) / name / filename).replace(directory / filename)
