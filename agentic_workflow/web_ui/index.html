@@ -24,31 +24,31 @@
   <main class="shell">
     <div class="intro">
       <h1 data-msg="heading">Cantonese parallel corpus</h1>
-      <p data-msg="intro">Generate sentence pairs by topic or translate Cantonese text into simplified written Chinese.</p>
+      <p data-msg="intro">Generate Cantonese sentences by topic with automatic translation, or upload existing Cantonese sentences. Both workflows produce Cantonese–simplified Standard Written Chinese pairs.</p>
     </div>
     <nav class="tabs" aria-label="Workflows" data-msg-label="workflows">
-      <button type="button" class="tab" data-kind="generation" aria-pressed="true" data-msg="generation">Generation</button>
-      <button type="button" class="tab" data-kind="translation" aria-pressed="false" data-msg="translation">Translation</button>
+      <button type="button" class="tab" data-kind="generation" aria-pressed="true" data-msg="generation">Generate and translate</button>
+      <button type="button" class="tab" data-kind="translation" aria-pressed="false" data-msg="translation">Translate existing Cantonese</button>
     </nav>
     <div class="workspace">
       <form class="panel input-panel" id="generation" novalidate>
         <div class="panel-heading">
           <h2 data-msg="targets">Topics and targets</h2>
-          <p data-msg="targetsHint">Set the number of sentence pairs to export for each topic.</p>
+          <p data-msg="targetsHint">Set a target pair count for each topic. Cantonese sentences are generated and automatically translated into simplified Standard Written Chinese, ready to download together as a CSV.</p>
         </div>
         <div id="topic-rows"></div>
         <button type="button" class="add-topic" id="add-topic"><span aria-hidden="true">＋</span> <span data-msg="addTopic">Add topic</span></button>
         <div class="form-footer">
           <span class="total"><span data-msg="totalPairs">Total pairs</span> <strong id="total-pairs">10</strong></span>
-          <button type="submit" class="primary" data-msg="startGeneration">Start generation</button>
+          <button type="submit" class="primary" data-msg="startGeneration">Generate and translate</button>
         </div>
         <p class="form-error" id="generation-error" role="alert" hidden></p>
       </form>
 
       <form class="panel input-panel" id="translation" hidden novalidate>
         <div class="panel-heading">
-          <h2 data-msg="upload">Upload Cantonese text</h2>
-          <p data-msg="uploadLimit">UTF-8 CSV or JSON, up to 10 MB.</p>
+          <h2 data-msg="upload">Upload existing Cantonese sentences</h2>
+          <p data-msg="uploadLimit">Translate your sentences into simplified Standard Written Chinese. Upload a UTF-8 CSV or JSON file, up to 10 MB.</p>
         </div>
         <div class="upload">
           <div class="file-picker">
