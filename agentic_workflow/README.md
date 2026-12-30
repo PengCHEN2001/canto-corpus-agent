@@ -1,5 +1,3 @@
-# Separate Cantonese generation and translation
-
 The main `run` command prepares seeds, plans scenarios dynamically, generates
 Cantonese only, and then translates all accepted sources through the existing
 translation workflow. Cantonese generation uses rule-based checks only: no
