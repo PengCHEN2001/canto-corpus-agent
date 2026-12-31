@@ -15,16 +15,18 @@ CantoCorpus Agent builds parallel corpora of Written Colloquial Cantonese and si
 The end-to-end pipeline is shown below:
 
 ```text
-Raw Cantonese corpora / frozen seed corpus
-            │
+Dynamic seed retrieval (Web UI or CLI)              Frozen seeds (CLI)
+Raw Cantonese corpora                               Existing seed_corpus.csv
+            │                                                   │
+            ▼                                                   ▼
+seed_fabrication/                                   Select rows by exact target_topic
+Export → Clean → Deduplicate and split                          │
+→ Embed → Match topics / retrieve sentences                     │
+            │                                                   │
+            ├───────────────────────────────────────────────────┘
+            │ Seed sentences grouped by topic
             ▼
-seed_fabrication/
-Corpus export → Cleaning → Deduplication and splitting → Embedding
-→ Topic matching / sentence retrieval → Seed corpus
-            │
-            │ seed_corpus.csv (frozen mode can reuse existing seeds)
-            ▼
-agentic_workflow/  ◀── CLI or local Web UI
+agentic_workflow/
 Scenario planning → Cantonese generation → Rule-based validation
 → Chinese translation → Review and revision → Completeness check
             │
@@ -134,7 +136,7 @@ The setup script:
 - builds the local Cantonese dictionary if processed data is missing;
 - creates a separate `.venv-comet` environment and installs COMET. The COMET model is downloaded on the first evaluation run that uses it.
 
-If you do not plan to use COMET scoring, run `COMET=0 bash setup.sh` to skip installing COMET. If you choose dynamic seed retrieval, follow Section 4 to prepare the corpora and retrieval indexes.
+If you do not plan to use COMET scoring, run `COMET=0 bash setup.sh` to skip installing COMET. For Web generation or CLI generation with dynamic seeds, follow Section 4 to prepare the corpora and retrieval indexes.
 
 ### 3. Configure the Model Service
 
@@ -146,15 +148,11 @@ LLM_BASE_URL=https://your-api-host/v1
 LLM_API_KEY=your-api-key
 ```
 
-Once `.env` is ready, continue to Section 4 to generate a corpus. If you only want to translate existing Cantonese in the Web UI, go directly to Section 5.
+Once `.env` is ready, continue to Section 4 for Web generation or Section 6 for CLI generation. If you only want to translate existing Cantonese in the Web UI, go directly to Section 5.
 
 ### 4. Prepare for Corpus Generation
 
-The **Generate and translate** tab in the Web UI creates new Cantonese sentences and translates them into simplified Standard Written Chinese. The workflow uses existing Cantonese sentences as examples, called *seed sentences*. Before starting the Web UI, choose whether to retrieve seeds for your topic or use the ones bundled with the repository.
-
-#### Option A — Dynamic Seed Retrieval
-
-Use this mode to enter topics of your choice. The workflow searches Cantonese Life Scenarios and HKCanCor for relevant seed sentences. From the repository root, run this command once to prepare the corpora and retrieval indexes.
+The **Generate and translate** tab in the Web UI creates new Cantonese sentences and translates them into simplified Standard Written Chinese. It always retrieves existing Cantonese sentences as examples, called *seed sentences*, for the topics you enter. The workflow matches topics against Cantonese Life Scenarios and retrieves additional sentences from HKCanCor if needed. From the repository root, run this command once to prepare the corpora and retrieval indexes.
 
 ```bash
 COMET=0 RETRIEVAL=1 bash setup.sh
@@ -166,7 +164,7 @@ COMET=0 RETRIEVAL=1 bash setup.sh
 
 The first run requires internet access and may take some time to download data and compute embeddings. Later setup runs reuse the available corpora and up-to-date indexes.
 
-The Web UI uses dynamic retrieval by default. On a fresh checkout, the `.env` settings from Section 3 are sufficient after the retrieval setup. If you already have a workflow configuration file, set `seed_corpus` to `null` to select this mode.
+On a fresh checkout, the `.env` settings from Section 3 are sufficient after the retrieval setup.
 
 The workflow uses `Qwen3-Embedding-0.6B` to match Chinese or English topic keywords to Cantonese corpus data. Here are some keywords to try based on topics in Cantonese Life Scenarios.
 
@@ -185,40 +183,6 @@ The number of seeds retrieved depends on how closely the keyword matches the ava
 
 The embedding device is selected automatically by default. To choose a device, export `EMBEDDING_DEVICE=cpu`, `EMBEDDING_DEVICE=cuda`, or `EMBEDDING_DEVICE=mps` in the shell used for setup and retrieval.
 
-#### Option B — Frozen Seeds
-
-Use the 30 Cantonese seed sentences bundled with the repository. This mode requires no corpus downloads or retrieval indexes.
-
-If `agentic_workflow/config.json` does not exist, create it from the template by running this command from the repository root.
-
-```bash
-cp agentic_workflow/config.example.json agentic_workflow/config.json
-```
-
-Open `agentic_workflow/config.json` and find this line.
-
-```json
-"seed_corpus": null,
-```
-
-Replace it with the following line and save the file.
-
-```json
-"seed_corpus": "evaluation/inputs/generation/seed_corpus.csv",
-```
-
-This selects the seed CSV included in the repository. The path starts from the project folder containing this README.
-
-For the Web UI, keep the other settings in the copied template, including the `model` section. The Web UI will use the model name, service URL, and API key you entered in `.env` in Section 3.
-
-**The bundled seed file has exactly three topics. In the Web UI, enter one or more of these Chinese labels exactly as shown.**
-
-- `购物` (shopping)
-- `出行` (travel)
-- `就餐` (dining)
-
-Any other label, including an English translation such as `shopping`, will yield no seeds for that topic.
-
 ### 5. Start the Local Web UI
 
 From the repository root, run the following command and open [http://127.0.0.1:8765](http://127.0.0.1:8765).
@@ -229,7 +193,7 @@ From the repository root, run the following command and open [http://127.0.0.1:8
 
 The Web UI has two tabs. **Generate and translate** creates Cantonese sentences for your chosen topics and translates them into simplified Standard Written Chinese. **Translate existing Cantonese** translates sentences from a file you upload. The language selector at the top offers English, Simplified Chinese, and Traditional Chinese (Hong Kong).
 
-To try **Generate and translate**, enter `购物` as the topic and `10` as the target number of sentence pairs, then select **Generate and translate**. With dynamic retrieval, you can also try `shopping`. Use **Add topic** to add more topics with their own targets. The available topics depend on the seed mode you chose in Section 4.
+To try **Generate and translate**, enter `购物` or `shopping` as the topic and `10` as the target number of sentence pairs, then select **Generate and translate**. Use **Add topic** to add more topics with their own targets.
 
 To try **Translate existing Cantonese**, choose a file and select **Start translation**. You can upload [`evaluation/inputs/translation_200/inputs.csv`](evaluation/inputs/translation_200/inputs.csv) from the repository. It contains 200 sentences. For a quick test, save a copy with the header and a few rows. Your own file can be a UTF-8 CSV with a `yue` column and an optional `id` column, or a JSON array of sentences or objects containing `id` and `yue`.
 
@@ -239,13 +203,13 @@ Jobs run one at a time. Output files remain in `runs/web/` after shutdown. Use `
 
 ### 6. Run Corpus Generation from the Command Line
 
-Complete the model setup in Section 3 and choose a seed mode in Section 4. If you created `agentic_workflow/config.json` for frozen seeds, reuse it. If the file does not exist, copy the template from the repository root.
+Complete the model setup in Section 3. If `agentic_workflow/config.json` does not exist, copy the template from the repository root.
 
 ```bash
 cp agentic_workflow/config.example.json agentic_workflow/config.json
 ```
 
-Replace only the `model` section in `agentic_workflow/config.json` with the settings below. Set the inner `model` value to match `LLM_MODEL` in `.env`. The `base_url_env` and `api_key_env` fields tell the CLI where to read the service address and API key.
+Set the `model` section in `agentic_workflow/config.json` as shown below. Set the inner `model` value to match `LLM_MODEL` in `.env`. The `base_url_env` and `api_key_env` fields tell the CLI where to read the service address and API key.
 
 ```json
 "model": {
@@ -258,7 +222,17 @@ Replace only the `model` section in `agentic_workflow/config.json` with the sett
 }
 ```
 
-To try the command below, select **Frozen Seeds** in Section 4 and run it from the repository root. The Chinese label `购物` means “shopping”. Copy it exactly as shown to match the bundled seed file.
+#### Choose the Seed Source
+
+For dynamic retrieval, set `seed_corpus` to `null` and follow Section 4 to prepare the corpora and indexes. In dynamic mode, `--topics` supplies the keywords used to retrieve seed sentences. Use `--seeds-per-topic` to change how many seeds the workflow requests for each topic.
+
+For frozen seeds, set `seed_corpus` in `agentic_workflow/config.json` to the bundled CSV. The path is relative to the project root.
+
+```json
+"seed_corpus": "evaluation/inputs/generation/seed_corpus.csv",
+```
+
+The bundled CSV contains 30 seed sentences and requires no corpus downloads or retrieval indexes. The CLI uses every row whose `target_topic` exactly matches a requested topic. Run the following command from the repository root to generate pairs for `购物` (shopping).
 
 ```bash
 .venv/bin/python -m agentic_workflow.cli run \
@@ -281,8 +255,6 @@ To set a different count for each topic, replace the `topic_targets` list in `ag
 
 These entries request 10 shopping, 20 travel, and 15 dining pairs. When using the bundled seeds, update the template's default `topic_targets` to use these labels before running without `--topics`.
 
-In dynamic mode, `--topics` supplies the keywords used to retrieve seed sentences. Use `--seeds-per-topic` to change how many seeds the workflow requests for each topic.
-
 Each run saves its results and intermediate files under `runs/evaluation/generation/agentic_workflow/<run_id>/`. Start with `agent.csv` for the exported pairs and `summary.json` for the requested and exported counts.
 
 Key output files are listed below.
@@ -302,7 +274,7 @@ Key output files are listed below.
 
 This section explains how to run the GPT-4.1 mini baseline and Agent experiments and evaluate their outputs. Optional local Qwen3-8B instructions are in the [evaluation guide](evaluation/README.md#optional-local-qwen-baselines).
 
-Experiment A translates the same 200 Cantonese sentences. Experiment B uses the same fixed seeds for three topics, with a target of 50 sentence pairs per topic. The topics are `购物` (shopping), `出行` (travel), and `就餐` (dining). The GPT experiment run and LLM Judge make API calls and may incur costs.
+Experiment A translates the same 200 Cantonese sentences. For reproducible generation comparisons, [run_experiments.sh](run_experiments.sh) fixes Experiment B to `购物` (shopping), `出行` (travel), and `就餐` (dining). Both generation stages use the same bundled seeds and target 50 sentence pairs per topic. The GPT experiment run and LLM Judge make API calls and may incur costs.
 
 Before running, complete the setup in Section 2 and configure `LLM_BASE_URL` and `LLM_API_KEY` in `.env` as described in Section 3. The scripts explicitly request `gpt-4.1-mini`, so the configured service must provide that model. Experiment B uses the bundled frozen seeds and does not require the dynamic retrieval indexes.
 
