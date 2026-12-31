@@ -6,6 +6,24 @@ A course project for *AI Agents*, M2 Computational Linguistics, Université Pari
 
 [See the Group Report](group_report.pdf) · [See the Conference Paper](conference_paper.pdf)
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Project Structure and Pipeline](#project-structure-and-pipeline)
+- [Module Overview](#module-overview)
+- [How to Run](#how-to-run)
+  - [1. Prepare the Environment](#1-prepare-the-environment)
+  - [2. Run the First-Time Setup](#2-run-the-first-time-setup)
+  - [3. Configure the Model Service](#3-configure-the-model-service)
+  - [4. Prepare for Corpus Generation](#4-prepare-for-corpus-generation)
+  - [5. Start the Local Web UI](#5-start-the-local-web-ui)
+  - [6. Run Corpus Generation from the Command Line](#6-run-corpus-generation-from-the-command-line)
+    - [Choose the Seed Source](#choose-the-seed-source)
+  - [7. Run the Formal Experiments](#7-run-the-formal-experiments)
+    - [Run the Experiments](#run-the-experiments)
+    - [Evaluate the Results](#evaluate-the-results)
+  - [8. Run Translation or Evaluation Separately](#8-run-translation-or-evaluation-separately)
+
 ## Overview
 
 CantoCorpus Agent builds parallel corpora of Written Colloquial Cantonese and simplified Standard Written Chinese. It can translate existing Cantonese sentences or expand a small seed corpus through topic planning, Cantonese generation, translation, and quality review. It exports sentence pairs for downstream tasks such as machine translation, retrieval, and language-model training.
