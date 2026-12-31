@@ -4,6 +4,8 @@
 
 A course project for *AI Agents*, M2 Computational Linguistics, Université Paris Cité.
 
+[See the Group Report](group_report.pdf) · [See the Conference Paper](conference_paper.pdf)
+
 ## Overview
 
 CantoCorpus Agent builds parallel corpora of Written Colloquial Cantonese and simplified Standard Written Chinese. It can translate existing Cantonese sentences or expand a small seed corpus through topic planning, Cantonese generation, translation, and quality review. It exports sentence pairs for downstream tasks such as machine translation, retrieval, and language-model training.
@@ -52,6 +54,8 @@ The main directories and files are listed below. The comments describe what each
 
 ```text
 .
+├── group_report.pdf              # Group report
+├── conference_paper.pdf          # Conference paper
 ├── agentic_workflow/             # Agent code for both user tasks
 │   ├── cli.py                    # Commands for corpus generation and translation
 │   ├── web.py                    # Local Web UI server and job handling
