@@ -1,0 +1,12 @@
+{"id": "C-t01-011", "round": 1, "previous": "这件衣服还能再便宜点吗？如果我多买几件的话。", "candidate": "这件衣服还能再便宜点吗？如果我多买几件的话，可以再便宜点吗？", "errors": [{"category": "中文表达问题", "suggestion": "“如果我多买几件的话，可以再便宜点吗？”句子重复“再便宜点吗”，建议改为“如果我多买几件的话，可以便宜点吗？”或合并为一句完整表达。", "lookup_terms": []}], "decision": "retain_previous"}
+{"id": "C-t01-027", "round": 1, "previous": "帮我包成礼物吧，要不要加钱？", "candidate": "帮我包礼物吧，要不要加钱？", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t02-006", "round": 1, "previous": "司机，麻烦你在下一个站停，我要下车。", "candidate": "司机，麻烦你在下一个站停车，我要下车。", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t02-031", "round": 1, "previous": "附近有便利店吗？我想先买点水。", "candidate": "附近有便利店吗？我想先买点水。", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t02-047", "round": 1, "previous": "遇到紧急情况，第一时间拨打110或者报警求助。", "candidate": "遇到紧急情况，第一时间拨打110报警求助。", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t02-049", "round": 1, "previous": "上车前检查安全带，确保自己和小朋友都系好安全带。", "candidate": "上车前检查安全带，确保自己和小朋友都系好安全带。", "errors": [{"category": "中文表达问题", "suggestion": "“都系好安全带”表达不自然，应改为“都系扣好安全带”或“都系系好安全带”。", "lookup_terms": []}], "decision": "retain_previous"}
+{"id": "C-t03-002", "round": 1, "previous": "你先推荐什么汤？", "candidate": "你推荐什么汤？", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t03-007", "round": 1, "previous": "我想先点些小吃，哪款刚好？", "candidate": "我想先点些小吃，哪款比较合适？", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t03-020", "round": 1, "previous": "我不吃蒜头，可以帮我不加吗？", "candidate": "我不吃蒜头，可以帮我不要加吗？", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t03-029", "round": 1, "previous": "我想要发票，可以帮我打印吗？", "candidate": "我想要一张发票，可以帮我打印吗？", "errors": [], "decision": "accept_candidate"}
+{"id": "C-t01-011", "round": 2, "previous": "这件衣服还能再便宜点吗？如果我多买几件的话，可以再便宜点吗？", "candidate": "这件衣服还能再便宜点吗？如果我多买几件的话，可以便宜点吗？", "errors": [{"category": "中文表达问题", "suggestion": "“如果我多买几件的话，可以便宜点吗？”表达重复且不自然，应改为“如果我多买几件的话，可以再便宜点吗？”或将两句合并为完整表达。", "lookup_terms": []}], "decision": "retain_previous"}
+{"id": "C-t02-049", "round": 2, "previous": "上车前检查安全带，确保自己和小朋友都系好安全带。", "candidate": "上车前检查安全带，确保自己和小朋友都系扣好安全带。", "errors": [], "decision": "accept_candidate"}

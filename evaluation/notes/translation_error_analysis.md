@@ -1,5 +1,7 @@
 # Translation baseline error analysis
 
+Historical experiment record. This file describes the early metric pilots or Qwen/Codex baselines. For current experiments and commands, see the [evaluation guide](../README.md) and [protocol](../eval_protocol.md). Saved scores and qualitative findings below refer to those earlier runs.
+
 We used GPT to help inspect the Cantonese sources, reference translations, and outputs from Qwen3-8B-4bit and GPT-6 Luna on the same 200-sentence test set. We selected examples from both models' low COMET scores and also looked for clear errors among higher-scoring translations. We judged each example against its source and kept cases that illustrate a distinct issue or a misleading score. These examples are for designing the agent. They do not measure error rates and have yet to be independently reviewed by a Cantonese speaker.
 
 ## Qwen3-8B-4bit

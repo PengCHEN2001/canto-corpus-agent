@@ -1,6 +1,8 @@
 # Error analysis of the direct generation baselines
 
-The two baselines received the same three topics and ten fixed seeds per topic, with a target of fifty new pairs per topic. This review used GPT-6.2 in Codex to read the 150 distinct GPT pairs and the 57 distinct valid Qwen pairs with their topic labels. Representative cases were then matched by ID to the existing Qwen Judge scores. Whole-corpus counts come from the original CSVs and retain repeated rows. The review was qualitative, with generator identities visible and no human annotations. The GPT generator was an earlier Codex conversation model with access to project context. See [baseline conditions](generation_baseline_observations.md).
+Historical experiment record. This file describes the early metric pilots or Qwen/Codex baselines. For current experiments and commands, see the [evaluation guide](../README.md) and [protocol](../eval_protocol.md). Saved scores and qualitative findings below refer to those earlier runs.
+
+The two baselines received the same three topics and ten fixed seeds per topic, with a target of fifty new pairs per topic. A Codex assistant read the 150 distinct GPT pairs and the 57 distinct valid Qwen pairs with their topic labels. The original notes label the reviewing model as GPT-6.2, without an independently recorded serving identifier. Representative cases were then matched by ID to the existing Qwen Judge scores. Whole-corpus counts come from the original CSVs and retain repeated rows. The review was qualitative, with generator identities visible and no human annotations. The GPT generator was an earlier Codex conversation model with access to project context. See [baseline conditions](generation_baseline_observations.md).
 
 ## Repetition and coverage within topics
 

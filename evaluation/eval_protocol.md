@@ -1,71 +1,97 @@
-# Evaluation Protocol
+# Evaluation protocol
 
-Status: the direct baselines are complete for both experiments. The agent comparison and human calibration of sentence-level ratings are pending.
+This protocol describes the shared evaluation for direct baselines and the Agent. Saved experiments include the early local Qwen and Codex baselines, GPT-4.1 mini direct runs, and GPT-4.1 mini Agent runs. Independent human calibration of Judge scores remains incomplete.
 
-## Objective and systems
+## Tasks and systems
 
-Evaluate Written Colloquial Cantonese to Simplified Standard Written Chinese translation and the quality of generated parallel corpora. The direct baselines use local Qwen3-8B-4bit and GPT through Codex. The translation run is recorded as GPT-6 Luna. The parallel corpus run is recorded as GPT-6.1 in the experiment notes, with the exact serving version unavailable from a separate run log. When feasible, use the same underlying model for an agent and a direct baseline to help isolate the contribution of the workflow.
+We evaluate two settings for parallel corpus construction.
 
-## Experiment A: Translation
+- In translation, Cantonese sentences already exist and need corresponding translations in simplified Standard Written Chinese.
+- In corpus generation, a small collection of Cantonese seeds is available for a topic. The system generates additional Cantonese sentences and their translations.
 
-Each system translates the same fixed Cantonese sentences. The Life Scenarios evaluation split contains 882 rows, of which one (ID 820) has an empty reference. After excluding that row and the pilot examples, we selected 200 sentences by proportionally stratified sampling across topics with seed 42. Inputs, references, exclusions, and topic counts are saved in [inputs/translation_200/](inputs/translation_200/). Both baselines produced a nonempty prediction for every test ID.
+The formal API scripts compare direct GPT-4.1 mini with the Agent using GPT-4.1 mini. The direct baseline has no semantic review or revision loop. Parsing checks and translation retries can still occur. The Agent adds scenario planning and filtering for generation, and source-based review, dictionary support, revision, and completeness checks for translation.
 
-Provide each system with the same source sentences and instructions. Do not include reference translations in the prompts. The agent may validate and revise its translation, while preserving the original Cantonese source. Store each prediction with its source ID. Retain the original reference file and record any exclusions.
+The early local baseline used `mlx-community/Qwen3-8B-4bit` on an Apple Silicon Mac. Local Qwen Agent results must be compared with the corresponding direct Qwen run and identified by their actual configuration and output paths. The optional Linux/Ollama instructions support new runs, whose serving settings may differ from the original MLX experiment.
 
-Report:
+Earlier Codex outputs are retained as exploratory baselines. Their historical labels include GPT-6 Luna for translation and GPT-6.1 for generation, without independently recorded serving identifiers. They were generated in a project conversation, and model-only latency and token usage were unavailable. They should be distinguished from the automated GPT-4.1 mini experiments.
 
-- **chrF:** the primary reference-based text-overlap metric, computed at corpus level with character n-grams using SacreBLEU (`word_order=0`).
-- **BLEU:** a supplementary corpus-level score using SacreBLEU's Chinese tokenizer (`zh`).
-- **chrF++:** an exploratory comparison using `word_order=2`. Its word-level component uses simple punctuation tokenization rather than Chinese word segmentation, so interpret it with care.
-- For these metrics, record preprocessing, version, and score signature. Fix the output script and any normalization before formal runs. Text overlap does not by itself establish semantic correctness.
-- **COMET:** score source, prediction, and reference with a documented checkpoint.
-- **COMETKiwi:** excluded from the planned formal metrics after a small exploratory check; see `pilot_observations.md` for the limited evidence and examples.
-- **Coverage:** report missing, invalid, and completed predictions. Specify the set of IDs used for every reported score, and compare systems on the same input IDs.
-- **Efficiency:** record end-to-end time, input and output tokens, and model calls where available. Mark unavailable measurements as such. Record manual interaction time separately from model execution time.
+## Experiment A — Translation
 
-COMET is supplementary and will be interpreted in light of the Cantonese pilot described below. Reference translations are existing corpus translations and should be checked for quality on the human-reviewed sample.
+The fixed evaluation contains 200 Cantonese sentences selected from the Life Scenarios held-out split. The split had 882 rows, including one empty reference (ID 820). We excluded that row and the pilot examples, then used proportional sampling across topics with seed 42. Inputs, references, excluded IDs, and topic counts are saved in [inputs/translation_200/](inputs/translation_200/).
 
-## Experiment B: Parallel corpus creation
+Every system receives the same source IDs and Cantonese sentences. References are kept separate from model-facing inputs and joined to predictions only for scoring. Preserve the source and ID when reviewing or revising a translation.
 
-The generation experiment uses three topics: shopping, travel, and dining. Each system receives the same ten Cantonese seeds per topic and is asked for fifty new parallel pairs per topic, for a total of 150 pairs. The shared seed snapshot and Chinese prompts are stored under `evaluation/inputs/generation/`. Seeds were sampled with the existing seed builder using random seed 42 and explicit Life Scenarios category IDs (7, 4, and 6). Semantic topic matching was not run. The snapshot retains two loosely related travel examples from the source category; preserve this input condition when comparing systems. Record the actual output count and any shortfall for each topic.
+Report the following measures on the same fixed IDs.
 
-Each generated pair must have a stable ID, topic, Cantonese sentence, and Standard Written Chinese translation. Evaluate complete valid output and report how many rows were excluded and why.
+- **chrF** is the main text-overlap measure, computed at corpus level with SacreBLEU and `word_order=0`.
+- **BLEU** is a supplementary corpus-level measure using SacreBLEU's Chinese tokenizer (`zh`).
+- **chrF++** is an additional comparison with `word_order=2`. Its word component uses simple punctuation tokenization rather than Chinese word segmentation.
+- **COMET** uses `Unbabel/wmt22-comet-da` with the source, prediction, and reference. Save the sentence scores and their mean.
+- **Coverage** records completed, missing, empty, and invalid predictions. The overlap scorer represents missing predictions as empty strings. COMET requires a complete nonempty prediction for every reference ID.
 
-### Sentence-level quality
+The overlap scorer strips surrounding whitespace without converting simplified and traditional characters. It saves metric signatures. BLEU, chrF, and chrF++ use the 0–100 scale. COMET is supplementary because a high score can still accompany a meaning error. COMETKiwi was excluded after the [small metric pilot](notes/pilot_observations.md). This pilot does not establish Cantonese-wide metric validity.
 
-Use the same rubric and judge settings for all systems. Score each dimension separately on a 1–5 scale:
+Compare three stages where available.
 
-1. **Cantonese authenticity:** whether the source sounds natural in written colloquial Cantonese.
-2. **Topic relevance:** whether the sentence fits the assigned topic.
-3. **Semantic adequacy:** whether the translation preserves the meaning of the Cantonese sentence.
-4. **Chinese fluency:** whether the translation is natural Standard Written Chinese.
+- **Direct** is the output of the baseline without semantic review or revision.
+- **Draft** is the Agent's initial translation before review and revision.
+- **Final** is the output selected after review, revision, and the final completeness check.
 
-The [rubric](rubrics.md) defines the four scales. The exploratory run used local Qwen3-8B-4bit, with shuffled batches of five and generator labels omitted from the prompt. After the pilot and a five-item control check, it scored all complete baseline pairs: 150 from GPT and 148 from Qwen. Pair IDs, scores, feedback, and configuration are saved in JSONL. The two malformed Qwen records are retained in the review CSV with a status indicating why they could not be scored.
+Direct versus Final measures the overall difference between systems. Draft versus Final examines the effect of review and revision within the Agent. Report unavailable stage scores as missing. Do not assign a score to Draft or Final when its source artifact cannot be verified.
 
-Scores were concentrated at the top of the scale, and the Judge missed examples with colloquial Cantonese left in the translation. A blinded sample reviewed by Cantonese speakers can help assess agreement before using Judge scores for the agent comparison. See the [Judge observations](generation_judge_observations.md) for examples and limitations.
+Inspect selected translations against the Cantonese source, including high-scoring cases, low-scoring cases, changed translations, and unchanged accepted drafts. Record successful corrections, unresolved errors, and newly introduced errors. Existing references may themselves contain mistakes, so treat source-based inspection separately from reference overlap.
 
-### Corpus-level quality
+## Experiment B — Parallel corpus generation
 
-Compute on the full valid output, with counts and normalization documented:
+Use the same three topics and targets for every system.
 
-- **Exact duplicate rate:** proportion of Cantonese rows beyond the first occurrence after Unicode NFC normalization and trimming.
-- **Seed copy rate:** proportion of generated Cantonese rows exactly matching a seed sentence under the same normalization.
-- **Distinct-2 and Distinct-3:** unique character n-grams divided by total character n-gram occurrences, without crossing sentence boundaries. Apply the same whitespace and punctuation rules to all systems.
+- `购物` — shopping, ten seeds and 50 requested new pairs.
+- `出行` — travel, ten seeds and 50 requested new pairs.
+- `就餐` — dining, ten seeds and 50 requested new pairs.
 
-Report per-topic and total corpus sizes. The saved baseline scores use all complete rows and report the different valid corpus sizes. An equal-size comparison can be added if output sizes differ substantially in the agent experiment.
+The total target is 150 pairs. The shared seed snapshot and frozen Chinese baseline prompts are under [inputs/generation/](inputs/generation/). Seeds were sampled with seed 42 and explicit Life Scenarios category IDs 7, 4, and 6. Semantic topic matching was not used for this snapshot. Two loosely related travel-category seeds were retained and shared across systems.
 
-## Pilot and validation
+The direct baseline receives one frozen generation prompt per topic and generates Cantonese and Chinese together. The Agent receives the same seeds and targets, plans scenarios, generates and filters Cantonese, and passes accepted sentences to its translation workflow. Prompts differ where required by these workflow operations. Input seeds and output targets remain shared.
 
-The initial technical pilot checked input alignment, output parsing, and metric calculation. A separate three-example trial compared acceptable translations and deliberate meaning errors with COMET and COMETKiwi. The examples, scores, and metric decisions are documented in [pilot_observations.md](pilot_observations.md).
+Each output record needs `pair_id,topic,yue,cmn`. Preserve malformed or incomplete outputs and report their counts. Calculate corpus statistics on the original output, excluding incomplete pairs as documented by the scorer. For the Judge, create a complete-pair copy without changing the original corpus.
 
-The generated-pair Judge pilot used ten pairs from each generator. The revised prompt was checked on five controls before the full exploratory run. See the [pilot notes](pilot/generation/judge_pilot_observations.md) and [full-run analysis](generation_judge_observations.md). A larger calibration against independent human ratings remains pending.
+### Corpus statistics
 
-## Agent workflow analysis
+The Python scorer checks completeness on both sides of each pair. The repetition and diversity measures describe Cantonese source sentences.
 
-Apply the same translation and corpus protocols to the agent. Record intermediate drafts, validations, revisions, tool calls, errors, retries, and final results when available. Compare drafts and final outputs to identify successful corrections and newly introduced errors. Report model call counts, total token usage when available, and end-to-end latency including validation and retries. Interpret latency alongside hardware, serving setup, and manual versus automated execution.
+- **Complete pairs** counts records with a topic and both sentences present.
+- **Unique Cantonese sentences** counts distinct normalized source sentences among complete pairs.
+- **Exact duplicate rate** is the number of source rows beyond their first occurrence divided by the complete-pair count, after Unicode NFC normalization and trimming.
+- **Seed copy rate** is the proportion of complete pairs whose normalized Cantonese source exactly matches a seed. Supply the shared seed CSV to calculate it.
+- **Distinct-2 and Distinct-3** divide unique character n-grams by all character n-gram occurrences. Whitespace and Unicode punctuation are removed, and n-grams do not cross sentence boundaries.
 
-## Reproducibility and reporting
+Report total and per-topic counts. Rates are fractions between 0 and 1. Distinct-n is undefined for an empty n-gram set and is reported as `null`. Higher Distinct-n alone does not demonstrate broader scenario coverage or more natural Cantonese. Interpret it with corpus size, sentence length, and source-based inspection.
 
-Preserve fixed input IDs, seed snapshot, prompts, model identifiers, sampling seeds, raw outputs, scoring configuration, and results. Log failures and incomplete outputs. Report results by system and topic, representative errors, and limitations, including reference quality, model access, and metric calibration. Freeze the final protocol and sample selection before inspecting formal comparative results.
+### External sentence-pair Judge
 
-The GPT outputs were produced in Codex and saved as CSV. Requests had access to project conversation context, and model-only latency and token usage were unavailable. See the [baseline setup notes](generation_baseline_observations.md) for the generation conditions.
+The external Judge evaluates complete final pairs on four independent 1–5 scales defined in [rubrics.md](rubrics.md).
+
+1. **Cantonese authenticity** assesses whether the source sounds natural in written colloquial Cantonese.
+2. **Topic relevance** assesses whether the source fits the requested topic.
+3. **Semantic adequacy** assesses whether the Chinese translation preserves the source meaning.
+4. **Chinese fluency** assesses whether the target reads naturally in Standard Written Chinese.
+
+This Judge is separate from the Agent's internal translation reviewer. The internal reviewer returns error categories and revision suggestions. Its feedback is used to change the output, while external Judge scores are used to evaluate saved final corpora.
+
+The early exploratory Judge used local Qwen3-8B-4bit. Its pilot and full runs showed concentrated scores and missed errors. Later runs used GPT-4.1 mini through `api_judge.py`, including re-evaluation of the early Qwen and Codex corpora. GPT-4.1 mini ratings also showed a ceiling effect. Historical Qwen ratings and later GPT ratings are different evaluations and must not be mixed into one system comparison.
+
+For a comparison, use the same Judge model, rubric text, prompt, batch size, shuffle seed, and sampling policy for every corpus. Current defaults are temperature 0, batches of five, and shuffle seed 42. Score all complete pairs for the full experiment. Generator labels are omitted, although the text may still reveal the generator's style.
+
+Save per-pair ratings, feedback, model identifiers, rubric hashes, and raw call records where available. Report the four means separately, score distributions, and the number of pairs receiving four 5s. Do not interpret near-5 means as proof of equivalent quality. Independent human calibration remains a limitation.
+
+## Workflow records and efficiency
+
+Preserve drafts, review feedback, dictionary queries and returned entries, revision candidates, selection decisions, repair attempts, and final statuses. For generation, also preserve seed snapshots, scenario plans, filtering results, accepted counts, and any shortfall.
+
+Record model-call counts, input/output token usage where returned, and latency. End-to-end time includes validation and retries and should be distinguished from individual call latency. Report hardware, server, quantization, and relevant settings for local runs. Do not estimate unavailable Codex token usage or model-only latency as measured values.
+
+## Historical notes and reporting
+
+The [evaluation guide](README.md) lists the earlier pilot and error-analysis notes under `notes/`. Those documents preserve the reasons for metric and workflow decisions and describe the runs named in each note. Use each experiment's own CSVs, score files, and logs for current result tables.
+
+Keep separate run directories for repeated experiments and changed models or serving settings. Record the fixed input IDs, seed snapshot, prompts, model identifiers, sampling seeds, scoring configuration, and failures. This revision documents the implemented experiments. Record protocol revisions alongside run settings so later reporting changes can be traced.

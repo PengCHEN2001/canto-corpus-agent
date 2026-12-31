@@ -1,13 +1,15 @@
 # Generated-pair Judge pilot
 
+Historical experiment record. This file describes the early metric pilots or Qwen/Codex baselines. For current experiments and commands, see the [evaluation guide](../README.md) and [protocol](../eval_protocol.md). Saved scores and qualitative findings below refer to those earlier runs.
+
 This is a calibration check, **not** the formal corpus-quality comparison.
 
 ## Setup
 
-- Input: 10 complete sentence pairs from each generator, sampled with seed 42 across shopping (4), travel (3), and dining (3). The two malformed Qwen rows were excluded before sampling. The selected IDs and source paths are in `selection.json`.
+- Input: 10 complete sentence pairs from each generator, sampled with seed 42 across shopping (4), travel (3), and dining (3). The two malformed Qwen rows were excluded before sampling. The selected IDs and source paths are in [`selection.json`](../pilot/generation/selection.json).
 - Judge: local `mlx-community/Qwen3-8B-4bit`, temperature 0, five pairs per request. Generator labels were not sent to the Judge.
-- Prompt: `evaluation/eval_code/judge.py` concatenates its instruction, the **complete** `evaluation/rubrics.md`, and the five pair records. A request-construction check confirmed that all four rubric sections and item text were present. Every saved score contains the rubric SHA-256 `ecd7c8c1efea410f9bd29005619551457a659309213de5f7b578bdc4f51ebda0`.
-- Per-pair scores and feedback: `judge_pilot_review.csv` (readable table), with raw JSONL in `gpt_scores.jsonl` and `qwen_scores.jsonl`.
+- Prompt: `evaluation/eval_code/judge.py` concatenates its instruction, the **complete** rubric used at the time (an earlier version of `evaluation/rubrics.md`), and the five pair records. A request-construction check confirmed that all four rubric sections and item text were present. Every saved score contains the rubric SHA-256 `ecd7c8c1efea410f9bd29005619551457a659309213de5f7b578bdc4f51ebda0`.
+- Per-pair scores and feedback: [`judge_pilot_review.csv`](../pilot/generation/judge_pilot_review.csv) (readable table), with raw JSONL in [`gpt_scores.jsonl`](../pilot/generation/gpt_scores.jsonl) and [`qwen_scores.jsonl`](../pilot/generation/qwen_scores.jsonl).
 
 ## Observed scores
 

@@ -1,0 +1,12 @@
+{
+  "model": "mlx-community/Qwen3-8B-4bit",
+  "usage": {
+    "prompt_tokens": 551,
+    "completion_tokens": 4460,
+    "total_tokens": 5011,
+    "prompt_tokens_details": {
+      "cached_tokens": 550
+    }
+  },
+  "latency_seconds": 310.75916141597554
+}

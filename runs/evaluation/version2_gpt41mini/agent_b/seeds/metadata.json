@@ -1,0 +1,19 @@
+{
+  "mode": "frozen",
+  "source": "/Users/pengc/Desktop/project/canto-corpus-agent/evaluation/inputs/generation/seed_corpus.csv",
+  "actual_size": 30,
+  "topics": [
+    {
+      "keyword": "购物",
+      "actual_size": 10
+    },
+    {
+      "keyword": "出行",
+      "actual_size": 10
+    },
+    {
+      "keyword": "就餐",
+      "actual_size": 10
+    }
+  ]
+}

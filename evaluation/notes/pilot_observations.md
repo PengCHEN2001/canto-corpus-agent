@@ -1,5 +1,7 @@
 # Preliminary metric observations
 
+Historical experiment record. This file describes the early metric pilots or Qwen/Codex baselines. For current experiments and commands, see the [evaluation guide](../README.md) and [protocol](../eval_protocol.md). Saved scores and qualitative findings below refer to those earlier runs.
+
 Three examples from the Life Scenarios evaluation split were scored with `Unbabel/wmt22-comet-da` and `Unbabel/wmt22-cometkiwi-da`. These are exploratory checks, not a validation study. Candidate paraphrases and deliberately erroneous translations were written by the assistant and have not undergone independent Cantonese review.
 
 COMET uses source, candidate, and reference. In the first smoke test, the reference was also supplied as the candidate; those scores do not represent model translation quality. A follow-up compared distinct candidate paraphrases against deliberate errors:

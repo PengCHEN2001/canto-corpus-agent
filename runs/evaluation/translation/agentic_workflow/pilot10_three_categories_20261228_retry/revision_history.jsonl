@@ -1,0 +1,12 @@
+{"id": "T000001", "round": 1, "previous": "明天早上九点半开会，不要迟到。", "candidate": "明天早上九点半开会，不要迟到。", "errors": [], "decision": "accept_candidate"}
+{"id": "T000002", "round": 1, "previous": "他说不是不想去，只是今天真的没时间。", "candidate": "他说不是不想去，只是今天真的没时间。", "errors": [], "decision": "accept_candidate"}
+{"id": "T000003", "round": 1, "previous": "这道菜不太甜，麻烦不要放花生。", "candidate": "这道菜不太甜，麻烦不要放花生。", "errors": [], "decision": "accept_candidate"}
+{"id": "T000004", "round": 1, "previous": "我们等了两个小时，公交车还没到。", "candidate": "我们等了两个小时，公交车还没到。", "errors": [{"category": "意思错误", "suggestion": "粤语中'两个字'应为'两个小时'，译文错误。", "lookup_terms": ["两个字"]}], "decision": "retain_previous"}
+{"id": "T000005", "round": 1, "previous": "你是走路过去还是坐地铁过去？", "candidate": "你是走路过去还是坐地铁过去？", "errors": [], "decision": "accept_candidate"}
+{"id": "T000006", "round": 1, "previous": "这件衣服三百元，买两件能不能便宜点？", "candidate": "这件衣服三百元，买两件能不能便宜点？", "errors": [], "decision": "accept_candidate"}
+{"id": "T000007", "round": 1, "previous": "我昨天已经交了表格，为什么系统还说没收到？", "candidate": "我昨天已经交了表格，为什么系统还说没收到？", "errors": [], "decision": "accept_candidate"}
+{"id": "T000008", "round": 1, "previous": "他临时放我一马，我在餐厅等了半个钟头。", "candidate": "他临时放我一马，我在餐厅等了半个钟头。", "errors": [{"category": "意思错误", "suggestion": "粤语中'放飞机'是俚语，意为欺骗、逃跑，而'放我一马'是粤语中另一个表达，意为帮助、放过，两者意思不同，应核实该粤语表达后修正对应译文。", "lookup_terms": ["放飞机"]}], "decision": "retain_previous"}
+{"id": "T000009", "round": 1, "previous": "家里停电了，冰箱里的东西要尽快拿出来。", "candidate": "家里停电了，冰箱里的东西要尽快拿出来。", "errors": [], "decision": "accept_candidate"}
+{"id": "T000010", "round": 1, "previous": "这个方法不用钱，但需要花更多时间。", "candidate": "这个方法不用钱，但需要花更多时间。", "errors": [], "decision": "accept_candidate"}
+{"id": "T000004", "round": 2, "previous": "我们等了两个小时，公交车还没到。", "candidate": "我们等了两个小时，公交车还没到。", "errors": [{"category": "意思错误", "suggestion": "粤语中'两个字'应为'两个小时'，译文错误。", "lookup_terms": ["两个字"]}], "decision": "retain_previous"}
+{"id": "T000008", "round": 2, "previous": "他临时放我一马，我在餐厅等了半个钟头。", "candidate": "他临时放我一马，我在餐厅等了半个钟头。", "errors": [{"category": "意思错误", "suggestion": "粤语中'放飞机'应为'放我一马'，'半个钟'应为'半个钟头'，译文错误。", "lookup_terms": ["放飞机"]}], "decision": "retain_previous"}

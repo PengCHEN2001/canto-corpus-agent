@@ -1,0 +1,43 @@
+{"id": "668", "round": 1, "previous": "袋好点，别掉了。", "candidate": "袋好点儿，别掉了。", "errors": [], "decision": "accept_candidate"}
+{"id": "443", "round": 1, "previous": "面试结束后感谢老板，先留下好印象。", "candidate": "面试结束后感谢老板，才能留下好印象。", "errors": [], "decision": "accept_candidate"}
+{"id": "20", "round": 1, "previous": "做饭越来越有水平了！", "candidate": "煮东西越来越有水准了！", "errors": [], "decision": "accept_candidate"}
+{"id": "872", "round": 1, "previous": "挺好的，很用心。听说你岳父前阵子住院做手术了，现在怎么样？", "candidate": "挺好的，很用心。听说你老爷前阵子住院做手术了，现在怎么样？", "errors": [{"category": "意思错误", "suggestion": "粤语“老爷”确实指妻子的父亲，翻译为“老爷”符合原意，但需确认是否为“岳父”。若确认是岳父，建议统一用“岳父”；否则保持“老爷”。", "lookup_terms": ["老爷"]}], "decision": "retain_previous"}
+{"id": "323", "round": 1, "previous": "大风会把花盆吹倒，先搬进屋里比较安全。", "candidate": "大风会把花盆吹倒，搬进屋里更安全。", "errors": [], "decision": "accept_candidate"}
+{"id": "122", "round": 1, "previous": "牛奶不要加糖。", "candidate": "牛奶不要加糖。", "errors": [], "decision": "accept_candidate"}
+{"id": "357", "round": 1, "previous": "明天去游乐园，带上雨衣，怕玩水上项目会湿身。", "candidate": "明天去游乐园，带上雨衣，怕玩水上项目。", "errors": [{"category": "中文表达问题", "suggestion": "“怕玩水上项目”表达不够清晰，应改为“因为怕玩水上项目会湿身，所以带上雨衣”或“带上雨衣，以防玩水上项目时弄湿”。", "lookup_terms": []}], "decision": "retain_previous"}
+{"id": "588", "round": 1, "previous": "他主动道歉，我就没那么生气了。", "candidate": "他主动道歉，我没那么生气而已。", "errors": [], "decision": "accept_candidate"}
+{"id": "152", "round": 1, "previous": "这个番茄熟了吗？", "candidate": "这个番茄生了吗？", "errors": [], "decision": "accept_candidate"}
+{"id": "205", "round": 1, "previous": "逛着想买零食，有没有零食店？", "candidate": "逛街时想买零食，有没有零食店？", "errors": [], "decision": "accept_candidate"}
+{"id": "138", "round": 1, "previous": "要一杯冰柠乐。", "candidate": "要一杯冻柠乐。", "errors": [{"category": "意思错误", "suggestion": "“冻柠乐”是指冰镇的柠檬可乐饮料，应译为“冰柠乐”或“冰镇柠檬可乐”，直接用“冻柠乐”不符合标准书面中文表达，应改为“要一杯冰柠乐”。", "lookup_terms": ["冻柠乐"]}], "decision": "retain_previous"}
+{"id": "809", "round": 1, "previous": "我要两张八点场的《窃听风云》电影票。", "candidate": "我要两张八点那个场次的《窃听风云》。", "errors": [], "decision": "accept_candidate"}
+{"id": "808", "round": 1, "previous": "七点十分太晚了，到时候还要买票，赶得很紧，太麻烦了，七点八分吧！", "candidate": "七点十分太迟了，到时候还要买票，赶得很紧，太麻烦了，七点八分吧！", "errors": [], "decision": "accept_candidate"}
+{"id": "381", "round": 1, "previous": "带上润肤露，游泳池的水泡完皮肤会干的。", "candidate": "带上润肤露，游泳池水浸泡完皮肤会干的。", "errors": [], "decision": "accept_candidate"}
+{"id": "834", "round": 1, "previous": "我叫Cindy，刚刚在xx学院文秘专业毕业。", "candidate": "我叫Cindy，刚刚从xx学院文秘专业毕业。", "errors": [], "decision": "accept_candidate"}
+{"id": "536", "round": 1, "previous": "这条路去机场是不是顺路？", "candidate": "这条路去机场顺路吗？", "errors": [], "decision": "accept_candidate"}
+{"id": "633", "round": 1, "previous": "最近吃了一家新餐厅，挺好吃的。", "candidate": "最近去了一家新餐厅，挺好吃的。", "errors": [], "decision": "accept_candidate"}
+{"id": "344", "round": 1, "previous": "买食材用了两个字，回家洗切花了半个小时。", "candidate": "买食材用了两个小时，回家洗切花了半个小时。", "errors": [], "decision": "accept_candidate"}
+{"id": "630", "round": 1, "previous": "是这么说的，下次帮你带上杂志。", "candidate": "就是这么说，下次帮你带上杂志。", "errors": [], "decision": "accept_candidate"}
+{"id": "804", "round": 1, "previous": "要几碗饭？", "candidate": "要几碗饭？", "errors": [], "decision": "accept_candidate"}
+{"id": "359", "round": 1, "previous": "农场里有小动物，喂小羊非常可爱！", "candidate": "农场里有小动物，喂小羊很可爱！", "errors": [{"category": "中文表达问题", "suggestion": "“喂小羊好得意㗎吓”中的“好得意”表达为“很可爱”基本合适，但“好可爱”更口语化自然，建议改为“喂小羊很可爱”或“喂小羊挺可爱”。", "lookup_terms": []}], "decision": "retain_previous"}
+{"id": "457", "round": 1, "previous": "面试前穿正装，熨烫平整显得尊重。", "candidate": "面试前穿正装，熨烫平整显得有礼貌。", "errors": [], "decision": "accept_candidate"}
+{"id": "342", "round": 1, "previous": "买年货选了三个字，回家要分类摆放好。", "candidate": "买年货选了三样东西，回家要分类摆放好。", "errors": [], "decision": "accept_candidate"}
+{"id": "596", "round": 1, "previous": "被人夸奖我脸都红了。", "candidate": "被人夸奖我脸都红透了。", "errors": [], "decision": "accept_candidate"}
+{"id": "480", "round": 1, "previous": "在图书馆找书要查检索系统的。", "candidate": "在图书馆找书要查检索系统。", "errors": [], "decision": "accept_candidate"}
+{"id": "215", "round": 1, "previous": "有了，现在听得很清楚。", "candidate": "有啊，现在听得很清楚。", "errors": [], "decision": "accept_candidate"}
+{"id": "718", "round": 1, "previous": "好啊，最后一次，不醉不归。", "candidate": "好啊，最后一次，不醉无归。", "errors": [], "decision": "accept_candidate"}
+{"id": "343", "round": 1, "previous": "今天早上去剪头发，师傅说要等一会儿才能剪。", "candidate": "今天早上去剪头发，师傅说要等一会儿才能剪。", "errors": [], "decision": "accept_candidate"}
+{"id": "814", "round": 1, "previous": "一千二百块钱。", "candidate": "一千二百元。", "errors": [], "decision": "accept_candidate"}
+{"id": "538", "round": 1, "previous": "去图书馆要坐几号巴士线路呢？", "candidate": "去图书馆要坐几路巴士呢？", "errors": [], "decision": "accept_candidate"}
+{"id": "510", "round": 1, "previous": "入住时要检查门锁和钥匙是否灵敏！", "candidate": "入住时要检查门锁和钥匙是否灵活好用！", "errors": [{"category": "中文表达问题", "suggestion": "“灵敏”通常用于传感器等，门锁钥匙应改为“灵活”或“好用”。修订稿已改为“灵活好用”，符合建议，无需修改。", "lookup_terms": ["灵敏"]}], "decision": "retain_previous"}
+{"id": "845", "round": 1, "previous": "那么你九点九个字要出门哦，别迟到啊。", "candidate": "那么你九点九个字要出门哦，别迟到啊。", "errors": [{"category": "意思错误", "suggestion": "“九点九个字”是粤语表达，需核实具体含义后修正译文。修订稿未改动，仍需处理。", "lookup_terms": ["九点九个字"]}], "decision": "retain_previous"}
+{"id": "548", "round": 1, "previous": "去学校要走过天桥了！", "candidate": "去学校要走过那座天桥了！", "errors": [], "decision": "accept_candidate"}
+{"id": "11", "round": 1, "previous": "有没有好看的纪录片推荐？", "candidate": "有没有好看的纪录片推荐？", "errors": [], "decision": "accept_candidate"}
+{"id": "56", "round": 1, "previous": "你准时送到，朋友收到很惊喜，很开心！", "candidate": "你准时送到，朋友收到非常惊喜，很开心！", "errors": [], "decision": "accept_candidate"}
+{"id": "204", "round": 1, "previous": "买一盆玉露，帮我包好一点。", "candidate": "买一盆玉露，帮我包好一些。", "errors": [], "decision": "accept_candidate"}
+{"id": "415", "round": 1, "previous": "记住转角公式，复原会更快。", "candidate": "记住转角公式，复原会更快。", "errors": [], "decision": "accept_candidate"}
+{"id": "872", "round": 2, "previous": "挺好的，很用心。听说你老爷前阵子住院做手术了，现在怎么样？", "candidate": "挺好的，很用心。听说你岳父前阵子住院做手术了，现在怎么样？", "errors": [{"category": "意思错误", "suggestion": "粤语“老爷”通常指妻子的父亲，译文中“岳父”正确，但需确认是否指岳父。", "lookup_terms": ["老爷"]}], "decision": "retain_previous"}
+{"id": "357", "round": 2, "previous": "明天去游乐园，带上雨衣，怕玩水上项目。", "candidate": "明天去游乐园，带上雨衣，以防玩水上项目时弄湿。", "errors": [{"category": "信息遗漏或添加", "suggestion": "译文“以防玩水上项目时弄湿”增加了原句没有的原因说明，应改为“带上雨衣，怕玩水上项目”。", "lookup_terms": []}], "decision": "retain_previous"}
+{"id": "138", "round": 2, "previous": "要一杯冻柠乐。", "candidate": "要一杯冰柠乐。", "errors": [], "decision": "accept_candidate"}
+{"id": "359", "round": 2, "previous": "农场里有小动物，喂小羊很可爱！", "candidate": "农场里有小动物，喂小羊很可爱！", "errors": [], "decision": "accept_candidate"}
+{"id": "510", "round": 2, "previous": "入住时要检查门锁和钥匙是否灵活好用！", "candidate": "入住时要检查门锁和钥匙是否灵活好用！", "errors": [], "decision": "accept_candidate"}
+{"id": "845", "round": 2, "previous": "那么你九点九个字要出门哦，别迟到啊。", "candidate": "那么你九点九分要出门哦，别迟到啊。", "errors": [{"category": "意思错误", "suggestion": "“九点九个字”是粤语表达，意指“九点九分”，译文已正确转换。", "lookup_terms": ["九点九个字"]}], "decision": "retain_previous"}

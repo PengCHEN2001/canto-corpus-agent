@@ -1,0 +1,88 @@
+{
+  "购物": [
+    {
+      "scenario": "询问商品信息",
+      "count": 10
+    },
+    {
+      "scenario": "讨价还价",
+      "count": 10
+    },
+    {
+      "scenario": "付款结账",
+      "count": 8
+    },
+    {
+      "scenario": "退换货咨询",
+      "count": 7
+    },
+    {
+      "scenario": "推荐商品",
+      "count": 5
+    },
+    {
+      "scenario": "购物体验分享",
+      "count": 5
+    },
+    {
+      "scenario": "询问促销活动",
+      "count": 5
+    }
+  ],
+  "出行": [
+    {
+      "scenario": "买票及查询交通信息",
+      "count": 10
+    },
+    {
+      "scenario": "乘坐公共交通工具（巴士、地铁）",
+      "count": 10
+    },
+    {
+      "scenario": "打车及叫车服务交流",
+      "count": 8
+    },
+    {
+      "scenario": "问路及指路",
+      "count": 7
+    },
+    {
+      "scenario": "机场及火车站出行",
+      "count": 5
+    },
+    {
+      "scenario": "租车及自驾出行",
+      "count": 5
+    },
+    {
+      "scenario": "出行安全及应急情况处理",
+      "count": 5
+    }
+  ],
+  "就餐": [
+    {
+      "scenario": "点菜与推荐",
+      "count": 15
+    },
+    {
+      "scenario": "询问食材与口味",
+      "count": 10
+    },
+    {
+      "scenario": "结账与付款",
+      "count": 8
+    },
+    {
+      "scenario": "预约与排队",
+      "count": 7
+    },
+    {
+      "scenario": "表达满意与投诉",
+      "count": 5
+    },
+    {
+      "scenario": "邀请与约饭",
+      "count": 5
+    }
+  ]
+}

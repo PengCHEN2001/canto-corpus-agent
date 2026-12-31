@@ -1,0 +1,10 @@
+{"id": "T000001", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'听日'应为'明天'，'朝早'应为'早上'，'唔好迟到'应为'不要迟到'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000002", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'唔系唔想去'应为'不是不想去'，'冇时间'应为'没时间'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000003", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'唔该唔好落花生'应为'麻烦不要放花生'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000004", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'两个字'应为'两个小时'，译文错误。", "lookup_terms": ["两个字"]}], "error": ""}
+{"id": "T000005", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'行过去'应为'走路过去'，'搭地铁过去'应为'坐地铁过去'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000006", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'三百蚊'应为'三百元'，'平啲'应为'便宜点'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000007", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'寻日'应为'昨天'，'表'应为'表格'，'系统仲话未收到'应为'系统还说没收到'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000008", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'放飞机'应为'放我一马'，'半个钟'应为'半个钟头'，译文错误。", "lookup_terms": ["放飞机"]}], "error": ""}
+{"id": "T000009", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'雪柜'应为'冰箱'，'拎出来'应为'拿出来'，译文正确。", "lookup_terms": []}], "error": ""}
+{"id": "T000010", "status": "needs_revision", "needs_revision": true, "issues": [{"category": "意思错误", "suggestion": "粤语中'唔使钱'应为'不用钱'，'花多啲时间'应为'花更多时间'，译文正确。", "lookup_terms": []}], "error": ""}

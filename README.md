@@ -6,7 +6,7 @@ A course project for *AI Agents*, M2 Computational Linguistics, Université Pari
 
 ## Overview
 
-CantoCorpus Agent is an agentic corpus-building project for low-resource languages, focused on Colloquial Cantonese and Mandarin. Starting from a small seed corpus, it automates topic planning, Cantonese generation, Chinese translation, quality review, and parallel-pair export to support downstream tasks such as machine translation, retrieval, and language-model training.
+CantoCorpus Agent builds parallel corpora of Written Colloquial Cantonese and simplified Standard Written Chinese. It can translate existing Cantonese sentences or expand a small seed corpus through topic planning, Cantonese generation, translation, and quality review. It exports sentence pairs for downstream tasks such as machine translation, retrieval, and language-model training.
 
 
 
@@ -87,7 +87,7 @@ Main directories and files:
 | `agentic_workflow/translation/input.py` | Reads CSV/JSON files or individual sentences, validates them, and produces standardized `id,yue` translation inputs. |
 | `agentic_workflow/translation/workflow.py` | Performs first-draft translation, splits failed batches, retries individual sentences, and saves drafts and translation statuses. |
 | `agentic_workflow/translation/review.py` | Reviews translations for meaning errors, omitted or added information, and Chinese expression issues; provides revision suggestions and terms to look up. |
-| `agentic_workflow/translation/revision.py` | Looks up requested terms in the local dictionary, generates revised translations from review feedback, re-reviews candidates, and selects the best available result. |
+| `agentic_workflow/translation/revision.py` | Looks up requested terms in the local dictionary, generates revised translations from review feedback, and re-reviews candidates. A candidate is accepted when the reviewer reports no remaining errors. Otherwise, the draft is retained after the revision limit. |
 | `agentic_workflow/translation/completion.py` | Checks ID coverage, empty values, and duplicates; attempts bounded repair of missing translations; and writes final `predictions.csv` and status files. |
 | `agentic_workflow/config.py`, `common.py`, `schemas.py` | Parse and validate configuration, manage run directories and CSV/JSON/JSONL I/O, define data structures, and record end-to-end execution traces. |
 | `agentic_workflow/llm.py` | Wraps OpenAI-compatible Chat Completions requests, authentication, timeouts, JSON parsing, and `.env` loading. |
@@ -106,12 +106,16 @@ Main directories and files:
 
 ## How to Run
 
+To inspect the saved experiments before running anything, see the [results and execution-record index](runs/README.md).
+
 ### 1. Prepare the Environment
 
-Python 3.14 and [uv](https://docs.astral.sh/uv/) are recommended. 
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. The setup script uses Python 3.14 for the main environment and Python 3.10 for COMET. `uv` can download these Python versions if needed.
+
+The commands below use Bash and Unix environment paths. Use a terminal on macOS or Linux, or WSL on Windows. The dynamic retrieval setup uses the Unix `fcntl` module and cannot run directly in native Windows Python.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/PengCHEN2001/canto-corpus-agent.git
 cd canto-corpus-agent
 ```
 
@@ -325,7 +329,7 @@ bash run_experiments.sh runs/evaluation/translation_my_run baseline_a agent_a
 
 For corpus generation, use `baseline_b agent_b` instead. The script does not overwrite existing stage directories, so use a new output directory or select stages that have not yet been run in that directory.
 
-To run the optional local Qwen3-8B baselines, follow the [Qwen setup and baseline commands](evaluation/README.md#optional-local-qwen-baselines) in the evaluation guide. These steps require a local model server.
+To run the optional local Qwen3-8B baselines, follow the [Qwen setup and baseline commands](evaluation/README.md#optional-local-qwen-baselines) in the evaluation guide. Choose the Linux/Ollama or Apple Silicon Mac/MLX instructions, then use the shared commands to run and score the baselines.
 
 #### Evaluate the Results
 
@@ -353,14 +357,36 @@ COMET=0 JUDGE=0 bash eval_experiments.sh runs/evaluation/formal_my_run
 
 ### 8. Run Translation or Evaluation Separately
 
-If Cantonese input is already available, prepare a CSV with `id,yue` columns (if only `yue` is provided, IDs are assigned automatically), then run:
+If Cantonese input is already available, prepare a CSV with `id,yue` columns. If only `yue` is provided, IDs are assigned automatically. You can validate the file without calling the model.
 
 ```bash
-# Prepare standardized input without calling the model
 .venv/bin/python -m agentic_workflow.cli prepare-translation --input your_cantonese.csv
+```
 
-# Translate, review, revise, and check completeness
-.venv/bin/python -m agentic_workflow.cli translate --input your_cantonese.csv --revise
+For standalone CLI translation, create or edit `agentic_workflow/translation/config.json` with the following content. Set the inner `model` value to the model name you configured in Section 3. The service URL and API key are read from `.env`.
+
+```json
+{
+  "batch_size": 10,
+  "max_revisions": 2,
+  "model": {
+    "model": "gpt-4.1-mini",
+    "base_url_env": "LLM_BASE_URL",
+    "api_key_env": "LLM_API_KEY",
+    "temperature": 0,
+    "max_tokens": 3000,
+    "timeout": 600
+  }
+}
+```
+
+Then translate, review, revise, and check completeness. This command creates a new run under `runs/evaluation/translation/agentic_workflow/` and saves the final translations in `predictions.csv`. The standalone CLI uses the configuration supplied with `--config`. Without this option, it defaults to the local Qwen example rather than the Web UI model settings.
+
+```bash
+.venv/bin/python -m agentic_workflow.cli translate \
+  --input your_cantonese.csv \
+  --config agentic_workflow/translation/config.json \
+  --revise
 ```
 
 To measure repetition and diversity in pairs produced by the main workflow:
@@ -371,4 +397,4 @@ To measure repetition and diversity in pairs produced by the main workflow:
   --seeds runs/evaluation/generation/agentic_workflow/<run_id>/seeds/seed_corpus.csv
 ```
 
-For more translation options, output-file details, and scoring commands, see the [agent workflow guide](agentic_workflow/README.md), [seed corpus guide](seed_fabrication/README.md), [dictionary guide](dictionary/README.md), and [evaluation guide](evaluation/README.md).
+For workflow design, see the [architecture notes](agentic_workflow/architectures/separate.md). For CLI options, run `.venv/bin/python -m agentic_workflow.cli --help` or append `--help` to a subcommand such as `translate`. Data preparation, dictionary lookup, and scoring are documented in the [seed corpus guide](seed_fabrication/README.md), [dictionary guide](dictionary/README.md), and [evaluation guide](evaluation/README.md).

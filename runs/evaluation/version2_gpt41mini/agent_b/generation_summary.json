@@ -1,0 +1,253 @@
+{
+  "topic_summaries": [
+    {
+      "topic": "购物",
+      "target_count": 50,
+      "accepted_count": 50,
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "target_count": 50,
+      "accepted_count": 50,
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "target_count": 50,
+      "accepted_count": 50,
+      "missing_count": 0
+    }
+  ],
+  "scenario_summaries": [
+    {
+      "topic": "购物",
+      "subtopic": "询问商品信息",
+      "target_count": 10,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 10,
+      "accepted_count": 10,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "购物",
+      "subtopic": "讨价还价",
+      "target_count": 10,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 10,
+      "accepted_count": 10,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "购物",
+      "subtopic": "付款结账",
+      "target_count": 8,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 8,
+      "accepted_count": 8,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "购物",
+      "subtopic": "退换货咨询",
+      "target_count": 7,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 7,
+      "accepted_count": 7,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "购物",
+      "subtopic": "推荐商品",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 6,
+      "accepted_count": 5,
+      "rejected_counts": {
+        "duplicate_yue": 1
+      },
+      "missing_count": 0
+    },
+    {
+      "topic": "购物",
+      "subtopic": "购物体验分享",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "购物",
+      "subtopic": "询问促销活动",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "买票及查询交通信息",
+      "target_count": 10,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 10,
+      "accepted_count": 10,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "乘坐公共交通工具（巴士、地铁）",
+      "target_count": 10,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 10,
+      "accepted_count": 10,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "打车及叫车服务交流",
+      "target_count": 8,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 8,
+      "accepted_count": 8,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "问路及指路",
+      "target_count": 7,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 7,
+      "accepted_count": 7,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "机场及火车站出行",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "租车及自驾出行",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "出行",
+      "subtopic": "出行安全及应急情况处理",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "subtopic": "点菜与推荐",
+      "target_count": 15,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 15,
+      "accepted_count": 15,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "subtopic": "询问食材与口味",
+      "target_count": 10,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 10,
+      "accepted_count": 10,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "subtopic": "结账与付款",
+      "target_count": 8,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 8,
+      "accepted_count": 8,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "subtopic": "预约与排队",
+      "target_count": 7,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 7,
+      "accepted_count": 7,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "subtopic": "表达满意与投诉",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    },
+    {
+      "topic": "就餐",
+      "subtopic": "邀请与约饭",
+      "target_count": 5,
+      "phase": "initial",
+      "topic_round": 0,
+      "candidate_count": 5,
+      "accepted_count": 5,
+      "rejected_counts": {},
+      "missing_count": 0
+    }
+  ],
+  "candidate_count": 151,
+  "rejected_counts": {
+    "duplicate_yue": 1
+  },
+  "requested_count": 150,
+  "accepted_count": 150,
+  "missing_count": 0
+}

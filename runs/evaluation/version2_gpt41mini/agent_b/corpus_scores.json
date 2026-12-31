@@ -1,0 +1,51 @@
+{
+  "input_rows": 150,
+  "invalid_pair_ids": [],
+  "normalization": "NFC and trim; diversity additionally removes whitespace and Unicode punctuation.",
+  "overall": {
+    "valid_rows": 150,
+    "unique_yue": 150,
+    "duplicate_rate": 0.0,
+    "seed_copy_count": 0,
+    "seed_copy_rate": 0.0,
+    "distinct_2": 0.7096029547553093,
+    "ngram_2_count": 2166,
+    "distinct_3": 0.9107142857142857,
+    "ngram_3_count": 2016
+  },
+  "by_topic": {
+    "出行": {
+      "valid_rows": 50,
+      "unique_yue": 50,
+      "duplicate_rate": 0.0,
+      "seed_copy_count": 0,
+      "seed_copy_rate": 0.0,
+      "distinct_2": 0.7911227154046997,
+      "ngram_2_count": 766,
+      "distinct_3": 0.952513966480447,
+      "ngram_3_count": 716
+    },
+    "就餐": {
+      "valid_rows": 50,
+      "unique_yue": 50,
+      "duplicate_rate": 0.0,
+      "seed_copy_count": 0,
+      "seed_copy_rate": 0.0,
+      "distinct_2": 0.7552334943639292,
+      "ngram_2_count": 621,
+      "distinct_3": 0.9071803852889667,
+      "ngram_3_count": 571
+    },
+    "购物": {
+      "valid_rows": 50,
+      "unique_yue": 50,
+      "duplicate_rate": 0.0,
+      "seed_copy_count": 0,
+      "seed_copy_rate": 0.0,
+      "distinct_2": 0.7689345314505777,
+      "ngram_2_count": 779,
+      "distinct_3": 0.9286694101508917,
+      "ngram_3_count": 729
+    }
+  }
+}

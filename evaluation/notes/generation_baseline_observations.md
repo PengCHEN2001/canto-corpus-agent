@@ -1,6 +1,8 @@
 # Generation baseline observations
 
-The shared inputs are shopping, travel, and dining, with ten fixed Cantonese seeds and fifty requested new parallel pairs per topic. Seed sampling and exact Chinese prompts are recorded in `inputs/generation/`. Each Qwen topic was generated in a single request with temperature 0 and thinking disabled. GPT pairs were written by the current Codex conversation model using the shared task and seeds. The GPT run has project context and is not an isolated API baseline. The current model identifies itself as GPT-6.1; this generation run is separate from the earlier GPT-6 Luna translation results.
+Historical experiment record. This file describes the early metric pilots or Qwen/Codex baselines. For current experiments and commands, see the [evaluation guide](../README.md) and [protocol](../eval_protocol.md). Saved scores and qualitative findings below refer to those earlier runs.
+
+The shared inputs are shopping, travel, and dining, with ten fixed Cantonese seeds and fifty requested new parallel pairs per topic. Seed sampling and exact Chinese prompts are recorded in [`inputs/generation/`](../inputs/generation/README.md). Each Qwen topic was generated in a single request with temperature 0 and thinking disabled. GPT pairs were written by the Codex conversation model used at the time using the shared task and seeds. The GPT run has project context and is not an isolated API baseline. The original notes label the generation model as GPT-6.1, without an independently recorded serving identifier; this generation run is separate from the earlier GPT-6 Luna translation results.
 
 | System | Returned rows | Schema-valid rows | Unique Cantonese sentences among valid rows | Exact duplicate rate |
 |---|---:|---:|---:|---:|
