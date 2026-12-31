@@ -12,86 +12,110 @@ CantoCorpus Agent builds parallel corpora of Written Colloquial Cantonese and si
 
 ## Project Structure and Pipeline
 
-The end-to-end pipeline is shown below:
+The system has two ways to create Cantonese–Chinese pairs. The Web UI retrieves seeds dynamically for corpus generation. The CLI also supports a frozen seed file for reproducible experiments.
 
 ```text
-Dynamic seed retrieval (Web UI or CLI)              Frozen seeds (CLI)
-Raw Cantonese corpora                               Existing seed_corpus.csv
-            │                                                   │
-            ▼                                                   ▼
-seed_fabrication/                                   Select rows by exact target_topic
-Export → Clean → Deduplicate and split                          │
-→ Embed → Match topics / retrieve sentences                     │
-            │                                                   │
-            ├───────────────────────────────────────────────────┘
-            │ Seed sentences grouped by topic
-            ▼
-agentic_workflow/
-Scenario planning → Cantonese generation → Rule-based validation
-→ Chinese translation → Review and revision → Completeness check
-            │
-            │ agent.csv (pair_id, topic, yue, cmn)
-            ▼
-evaluation/
-BLEU / chrF / COMET + corpus diversity statistics + LLM Judge
-            │
-            ▼
-runs/
-Persist seeds, plans, generated text, translations, review traces, and evaluation results
+Generate and translate                    Translate existing Cantonese
+Topic and target pair count               Uploaded Cantonese sentences
+          │                                         │
+          ▼                                         │
+seed_fabrication/                                   │
+Retrieve seeds from corpora                         │
+  (Web UI or CLI)                                    │
+          │                                         │
+          ├── or use frozen seeds (CLI)              │
+          ▼                                         │
+agentic_workflow/                                   │
+Plan scenarios → Generate Cantonese                 │
+→ Filter duplicates and attempt to fill shortfalls  │
+          │                                         │
+          └───────────────┬─────────────────────────┘
+                          ▼
+               agentic_workflow/translation/
+               Draft → Review → Revise if needed
+               (optional dictionary lookup during revision)
+               → Check completeness
+                          │
+                          ▼
+                     CSV outputs
+          Generated pairs: agent.csv (pair_id, topic, yue, cmn)
+          Existing inputs: translation.csv (id, yue, cmn, statuses) in the Web UI
+                           predictions.csv (id, prediction) in the CLI
+          Run records and intermediate files: runs/
 
-dictionary/ ──on-demand term lookup during review──▶ agentic_workflow/translation/
+Optional separate evaluation of saved outputs
+evaluation/ → BLEU, chrF, COMET, corpus statistics, LLM Judge
+             → score files under runs/evaluation/
 ```
 
-Main directories and files:
+The main directories and files are listed below. The comments describe what each part stores or runs.
 
 ```text
 .
-├── agentic_workflow/              # Main agent workflow, CLI, and local Web UI
-│   ├── cli.py                     # run / prepare-translation / translate / review / revise
-│   ├── web.py                     # Local Web UI server and job API
-│   ├── web_ui/                    # Browser interface assets and messages
-│   ├── workflow.py                # Main pipeline orchestration and final pair export
-│   ├── planning.py                # Scenario and subtopic planning
-│   ├── generation.py              # Batch Cantonese generation and rule-based filtering
-│   ├── config.py                  # Main workflow configuration parsing and validation
-│   ├── llm.py                     # OpenAI-compatible client and .env loading
-│   ├── common.py                  # Run-directory and CSV/JSONL utilities
-│   ├── schemas.py                 # Data validation, structured output, and trace writing
-│   ├── translation/               # Translation, review, revision, and completeness checks
-│   ├── prompts/                   # Agent prompts
-│   ├── architectures/             # Workflow design notes
-│   └── record_templates/          # Experiment record templates
-├── seed_fabrication/              # Corpus preparation, embedding, retrieval, and seed construction
-│   └── prepare_retrieval.py       # Automated corpus/index preparation for dynamic seeds
-├── dictionary/                    # Local Cantonese dictionary, builder, and lookup tool
-├── evaluation/                    # Fixed inputs, baselines, scoring scripts, and analyses
-│   ├── inputs/                    # Shared translation and generation inputs
-│   └── eval_code/                 # Metrics, LLM Judge, and baseline runners
-├── runs/                          # Intermediate artifacts and final results for each run
-├── tests/                         # Unit and regression tests
-├── setup.sh                       # First-time environment, dictionary, and retrieval setup
-├── run_experiments.sh             # Run the formal baseline and agent experiments
-├── eval_experiments.sh            # Score saved experiment outputs
-├── .env.example                   # Model-service environment variable template
+├── agentic_workflow/             # Agent code for both user tasks
+│   ├── cli.py                    # Commands for corpus generation and translation
+│   ├── web.py                    # Local Web UI server and job handling
+│   ├── web_ui/                   # Browser page, styles, and translations
+│   ├── workflow.py               # Seed preparation, generation, translation, and CSV export
+│   ├── planning.py               # LLM planning of topic scenarios and quotas
+│   ├── generation.py             # Cantonese generation, filtering, and top-up attempts
+│   ├── corpus_translation.py     # Pass accepted Cantonese sentences to translation
+│   ├── translation/              # Input checks, drafts, review, revision, final checks
+│   ├── config.py                 # Workflow settings and seed-mode selection
+│   ├── config.example.json       # Template for CLI and workflow settings
+│   ├── llm.py                    # Model requests through a Chat Completions endpoint
+│   ├── common.py                 # Shared run-directory and file utilities
+│   ├── schemas.py                # CSV/JSON output and execution trace utilities
+│   ├── prompts/                  # Prompts used by earlier workflow versions
+│   ├── architectures/            # Notes on workflow design and iterations
+│   └── record_templates/         # Templates for recording experiments
+├── seed_fabrication/             # Prepare source corpora and retrieve seed sentences
+│   ├── export_corpus.py          # Export, clean, deduplicate, and split corpora
+│   ├── embedding_topics.py       # Embed Life Scenarios topic labels
+│   ├── embedding_sentences.py    # Embed HKCanCor sentences
+│   ├── retrieval.py              # Match user topics and retrieve relevant sentences
+│   ├── fabric_seed_corpus.py     # Assemble and save seed corpora
+│   └── prepare_retrieval.py      # Prepare corpora and embeddings for dynamic retrieval
+├── dictionary/                   # Build and query the local Cantonese dictionary
+│   ├── build_dict.py             # Prepare dictionary entries from source data
+│   └── tools.py                  # Lookup tool used during translation revision
+├── evaluation/                   # Fixed experiments and external evaluation
+│   ├── inputs/                   # Shared translation inputs, references, and seeds
+│   ├── eval_code/                # Direct baselines, metrics, and LLM Judges
+│   ├── eval_protocol.md          # Tasks, metrics, and comparison rules
+│   ├── rubrics.md                # Four sentence-pair scoring scales
+│   ├── notes/                    # Analyses of earlier pilots and baselines
+│   └── pilot/                    # Small-sample inputs and saved scores
+├── data/                         # Prepared corpora and indexes, created locally
+├── runs/                         # Saved model outputs, scores, and execution records
+│   └── README.md                 # Index of selected submitted results
+├── tests/                        # Automated checks for the project code
+├── setup.sh                      # Create environments and optionally prepare retrieval
+├── run_experiments.sh            # Run GPT-4.1 mini direct and Agent experiments
+├── eval_experiments.sh           # Score the saved experiment outputs
+├── .env.example                  # Template for model URL, name, and API key
 └── README.md
-
 ```
+
+`data/` is created during corpus preparation and is excluded from Git. The model service settings copied from `.env.example` into `.env` are also local. The saved experiments selected for submission are described in [runs/README.md](runs/README.md).
 
 ## Module Overview
 
 | Module | Purpose |
 | --- | --- |
 | `agentic_workflow/cli.py` | Provides a unified CLI for the full corpus-generation pipeline and for translation preparation, translation, review, and revision as separate commands. |
-| `agentic_workflow/web.py`, `web_ui/` | Serve a local browser interface for generation and translation jobs, with per-topic targets, progress tracking, status reporting, and CSV downloads. |
-| `agentic_workflow/workflow.py` | Orchestrates seed preparation, scenario planning, Cantonese generation, translation review, and completeness checks; aggregates statistics and exports `agent.csv`, failed pairs, and the run summary. |
-| `agentic_workflow/planning.py` | Asks the LLM to plan scenarios and subtopics for each topic, validates planned counts, and performs bounded retries. |
+| `agentic_workflow/web.py`, `agentic_workflow/web_ui/` | Serve the local browser interface for both tasks. Generation uses dynamic seed retrieval and supports separate targets for each topic. The interface shows progress and provides CSV downloads. |
+| `agentic_workflow/workflow.py` | Runs the generation path: prepares seeds, plans scenarios, generates Cantonese sentences, passes them to translation, and exports `agent.csv`, `failed_pairs.csv`, and `summary.json`. |
+| `agentic_workflow/planning.py` | Asks the LLM to divide each topic into scenarios with sentence counts, checks that the counts add up to the target, and retries an invalid plan once. |
 | `agentic_workflow/generation.py` | Generates Cantonese sentences in batches by scenario and applies rule-based checks for format, empty values, seed copying, duplicates, near-duplicates, and quota limits. It does not use an internal LLM to judge Cantonese authenticity or topic relevance. |
+| `agentic_workflow/corpus_translation.py` | Sends accepted Cantonese sentences through the shared translation workflow and joins the final translations to their source IDs. |
 | `agentic_workflow/translation/input.py` | Reads CSV/JSON files or individual sentences, validates them, and produces standardized `id,yue` translation inputs. |
 | `agentic_workflow/translation/workflow.py` | Performs first-draft translation, splits failed batches, retries individual sentences, and saves drafts and translation statuses. |
 | `agentic_workflow/translation/review.py` | Reviews translations for meaning errors, omitted or added information, and Chinese expression issues; provides revision suggestions and terms to look up. |
 | `agentic_workflow/translation/revision.py` | Looks up requested terms in the local dictionary, generates revised translations from review feedback, and re-reviews candidates. A candidate is accepted when the reviewer reports no remaining errors. Otherwise, the draft is retained after the revision limit. |
-| `agentic_workflow/translation/completion.py` | Checks ID coverage, empty values, and duplicates; attempts bounded repair of missing translations; and writes final `predictions.csv` and status files. |
-| `agentic_workflow/config.py`, `common.py`, `schemas.py` | Parse and validate configuration, manage run directories and CSV/JSON/JSONL I/O, define data structures, and record end-to-end execution traces. |
+| `agentic_workflow/translation/completion.py` | Checks translation IDs and blank outputs, makes bounded repair attempts for missing translations, and writes final `predictions.csv` and `final_status.csv`. |
+| `agentic_workflow/config.py` | Validates workflow settings, topic targets, seed mode, and model configuration. |
+| `agentic_workflow/common.py`, `agentic_workflow/schemas.py` | Provide run-directory and file utilities, CSV/JSON/JSONL output, and execution trace writing. |
 | `agentic_workflow/llm.py` | Wraps OpenAI-compatible Chat Completions requests, authentication, timeouts, JSON parsing, and `.env` loading. |
 | `seed_fabrication/export_corpus.py`, `text_utils.py` | Clean raw corpora with Unicode normalization, length filtering, deduplication, and train/evaluation splitting. |
 | `seed_fabrication/prepare_retrieval.py` | Automates corpus export and creates or refreshes the topic and sentence embeddings required by dynamic seed retrieval. |
