@@ -108,7 +108,7 @@ Main directories and files:
 
 ### 1. Prepare the Environment
 
-Python 3.14 and [uv](https://docs.astral.sh/uv/) are recommended. Ensure that the machine can access an OpenAI-compatible model service, either a cloud API or a local server. If `uv` is not installed, follow the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/) and confirm that `uv --version` works.
+Python 3.14 and [uv](https://docs.astral.sh/uv/) are recommended. 
 
 ```bash
 git clone <repository-url>
