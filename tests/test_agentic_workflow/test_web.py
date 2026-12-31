@@ -11,10 +11,35 @@ from unittest.mock import Mock, patch
 
 from agentic_workflow.llm import LLMResponse
 from agentic_workflow.translation.workflow import TranslationSettings
-from agentic_workflow.web import Job, WebServer, main, translate_job, translation_progress
+from agentic_workflow.web import Job, WebServer, generation_settings, main, translate_job, translation_progress
 
 
 class WebJobTest(unittest.TestCase):
+    def test_generation_uses_dynamic_seeds_for_every_config_source(self):
+        placeholder_url = "TODO: replace with your base url"
+        cases = (
+            ("custom.json", placeholder_url, True, False),
+            ("config.json", "https://example.com/v1", False, False),
+            ("config.json", placeholder_url, False, True),
+            ("config.example.json", placeholder_url, False, True),
+        )
+        for filename, base_url, explicit, from_env in cases:
+            with self.subTest(filename=filename, base_url=base_url), TemporaryDirectory() as temporary:
+                config_dir = Path(temporary)
+                path = config_dir / filename
+                config = {"seed_corpus": "frozen.csv", "model": {"model": "mock", "base_url": base_url}}
+                path.write_text(json.dumps(config), encoding="utf-8")
+                with (
+                    patch("agentic_workflow.web.CONFIG_DIR", config_dir),
+                    patch("agentic_workflow.web.load_project_env") as load_env,
+                ):
+                    settings = generation_settings(path if explicit else None)
+
+                self.assertIsNone(settings["seed_corpus"])
+                self.assertEqual(load_env.called, from_env)
+                self.assertEqual(settings["model"].get("base_url"), None if from_env else base_url)
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8")), config)
+
     def test_port_conflict_reports_the_port_and_closes_the_socket(self):
         error = StringIO()
         with (

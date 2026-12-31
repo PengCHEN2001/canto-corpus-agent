@@ -42,19 +42,22 @@ def read_config(path):
 
 
 def generation_settings(path):
-    if path is not None:
-        return read_config(path)
     local_config = CONFIG_DIR / "config.json"
-    if local_config.is_file():
+    use_project_env = False
+    if path is not None:
+        config = read_config(path)
+    elif local_config.is_file():
         config = read_config(local_config)
-        if config["model"].get("base_url") != "TODO: replace with your base url":
-            return config
+        use_project_env = config["model"].get("base_url") == "TODO: replace with your base url"
     else:
         config = read_config(CONFIG_DIR / "config.example.json")
-    load_project_env()
-    config["model"].pop("base_url", None)
-    config["model"].update(model=os.environ.get("LLM_MODEL") or config["model"]["model"],
-                           base_url_env="LLM_BASE_URL", api_key_env="LLM_API_KEY")
+        use_project_env = True
+    if use_project_env:
+        load_project_env()
+        config["model"].pop("base_url", None)
+        config["model"].update(model=os.environ.get("LLM_MODEL") or config["model"]["model"],
+                               base_url_env="LLM_BASE_URL", api_key_env="LLM_API_KEY")
+    config["seed_corpus"] = None
     return config
 
 
